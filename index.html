@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eisenhower Matrix To-Do Assistent</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <h1>Eisenhower Matrix Assistent</h1>
+      <p class="subtitle">Spreek of typ je taken in. ChatGPT verdeelt ze automatisch over de matrix.</p>
+    </header>
+
+    <section class="settings-card">
+      <label for="api-key">OpenAI API key</label>
+      <div class="api-key-row">
+        <input type="password" id="api-key" placeholder="sk-..." autocomplete="off">
+        <button id="toggle-key-visibility" type="button" class="icon-btn" title="Toon/verberg key">👁</button>
+      </div>
+      <p class="hint">Je key wordt alleen lokaal in je browser opgeslagen en rechtstreeks naar OpenAI gestuurd.</p>
+    </section>
+
+    <section class="input-card">
+      <label for="todo-input">Jouw taken</label>
+      <textarea id="todo-input" rows="5" placeholder="Bijv: rapport afmaken voor vrijdag, tandarts bellen, kantoor opruimen, verjaardag opa plannen..."></textarea>
+
+      <div class="controls">
+        <button id="mic-btn" type="button" class="btn btn-secondary">
+          <span id="mic-icon">🎤</span> <span id="mic-label">Spreek in</span>
+        </button>
+        <button id="analyze-btn" type="button" class="btn btn-primary">Analyseer met ChatGPT</button>
+        <button id="clear-btn" type="button" class="btn btn-ghost">Wissen</button>
+      </div>
+
+      <p id="status" class="status" role="status"></p>
+    </section>
+
+    <section class="matrix-section">
+      <div class="matrix" id="matrix">
+        <div class="quadrant q-do" data-quadrant="do">
+          <h2>Doen</h2>
+          <p class="q-desc">Belangrijk &amp; Urgent</p>
+          <ul class="q-list" id="list-do"></ul>
+        </div>
+        <div class="quadrant q-plan" data-quadrant="plan">
+          <h2>Plannen</h2>
+          <p class="q-desc">Belangrijk &amp; Niet urgent</p>
+          <ul class="q-list" id="list-plan"></ul>
+        </div>
+        <div class="quadrant q-delegate" data-quadrant="delegate">
+          <h2>Delegeren</h2>
+          <p class="q-desc">Niet belangrijk &amp; Urgent</p>
+          <ul class="q-list" id="list-delegate"></ul>
+        </div>
+        <div class="quadrant q-delete" data-quadrant="delete">
+          <h2>Schrappen</h2>
+          <p class="q-desc">Niet belangrijk &amp; Niet urgent</p>
+          <ul class="q-list" id="list-delete"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
