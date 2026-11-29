@@ -119,6 +119,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .status.error { color: var(--err); }
 .status.success { color: var(--ok); }
 .hint { font-size: .8rem; color: var(--muted); }
+.melding { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); font-size: .9rem; }
+#bevestig-tekst { margin: 0 0 8px; font-size: 1rem; }
 
 /* ---------- Rollen ---------- */
 .rol-intro { --rol: var(--intro); }

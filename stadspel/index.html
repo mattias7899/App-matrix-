@@ -198,6 +198,7 @@
           <button class="btn btn-ghost" id="exp-kopieer">📋 Kopieer als tekst</button>
           <label class="btn btn-ghost file-btn">⬆️ Importeer JSON <input type="file" id="exp-import" accept=".json,application/json" hidden></label>
         </div>
+        <p class="melding" id="ingesloten-melding" hidden>Je gebruikt de app nu in een ingesloten weergave. Printen, downloaden en de AI-functies werken hier niet. <b>Kopieer als tekst</b> werkt wel. Open de app als los bestand in je browser voor alle functies.</p>
         <p class="status" id="status-export" role="status"></p>
       </div>
       <div class="card draaiboek" id="draaiboek"></div>
@@ -212,6 +213,16 @@
       <label>Model <input id="set-model" placeholder="gpt-4o-mini"></label>
       <p class="hint">Je key blijft lokaal in je browser en gaat rechtstreeks naar OpenAI. Projecten worden opgeslagen in deze browser; exporteer ze als JSON als back-up.</p>
       <div class="btn-row end"><button class="btn btn-primary" value="ok">Opslaan</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="bevestig">
+    <form method="dialog" class="dialog-body">
+      <p id="bevestig-tekst"></p>
+      <div class="btn-row end">
+        <button class="btn btn-ghost" value="nee">Annuleren</button>
+        <button class="btn btn-primary" value="ja" id="bevestig-ja">Ja</button>
+      </div>
     </form>
   </dialog>
 

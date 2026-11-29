@@ -14,6 +14,13 @@ let test = { index: -1, hints: 0, fout: 0, opgelost: false, start: 0, totaalHint
 
 // ---------- Opslag ----------
 
+// localStorage kan ontbreken of fouten geven (privémodus, ingesloten weergave).
+const opslag = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+};
+const ingesloten = (() => { try { return window.self !== window.top; } catch { return true; } })();
+
 function nieuwProject(velden = {}) {
   return {
     id: uid(), naam: 'Nieuw stadspel', stad: '', thema: '', doelgroep: 'families', moeilijkheid: 2,
@@ -22,11 +29,11 @@ function nieuwProject(velden = {}) {
 }
 
 function laad() {
-  try { projecten = JSON.parse(localStorage.getItem(OPSLAG.projecten)) || []; } catch { projecten = []; }
-  try { instellingen = { ...instellingen, ...JSON.parse(localStorage.getItem(OPSLAG.instellingen)) }; } catch { /* leeg */ }
-  if (!instellingen.apiKey) instellingen.apiKey = localStorage.getItem('eisenhower_openai_api_key') || '';
+  try { projecten = JSON.parse(opslag.get(OPSLAG.projecten)) || []; } catch { projecten = []; }
+  try { instellingen = { ...instellingen, ...JSON.parse(opslag.get(OPSLAG.instellingen)) }; } catch { /* leeg */ }
+  if (!instellingen.apiKey) instellingen.apiKey = opslag.get('eisenhower_openai_api_key') || '';
   projecten.forEach(p => p.stops.forEach(s => { s.hints = [0, 1, 2].map(i => (s.hints || [])[i] || ''); }));
-  actiefId = localStorage.getItem(OPSLAG.actief);
+  actiefId = opslag.get(OPSLAG.actief);
   if (!projecten.length) projecten.push(nieuwProject({ naam: 'Mijn eerste stadspel' }));
   if (!projecten.some(p => p.id === actiefId)) actiefId = projecten[0].id;
 }
@@ -37,12 +44,11 @@ function opslaan() {
   if (p) p.gewijzigd = Date.now();
   clearTimeout(opslaanTimer);
   opslaanTimer = setTimeout(() => {
-    try {
-      localStorage.setItem(OPSLAG.projecten, JSON.stringify(projecten));
-      localStorage.setItem(OPSLAG.actief, actiefId);
-    } catch (e) {
-      toast('Opslaan mislukt: ' + e.message);
+    if (!opslag.set(OPSLAG.projecten, JSON.stringify(projecten)) && !opslaan.gewaarschuwd) {
+      opslaan.gewaarschuwd = true;
+      toast('Let op: deze browser bewaart je project niet. Exporteer of kopieer je werk.');
     }
+    opslag.set(OPSLAG.actief, actiefId);
   }, 250);
   updateBadges();
 }
@@ -50,6 +56,16 @@ function opslaan() {
 const project = () => projecten.find(p => p.id === actiefId);
 
 // ---------- Algemene UI ----------
+
+// Eigen bevestigingsvenster i.p.v. confirm() (dat werkt niet overal, bijv. in ingesloten weergaven).
+function bevestig(tekst, jaLabel = 'Ja') {
+  const d = $('#bevestig');
+  $('#bevestig-tekst').textContent = tekst;
+  $('#bevestig-ja').textContent = jaLabel;
+  d.returnValue = '';
+  d.showModal();
+  return new Promise(resolve => d.addEventListener('close', () => resolve(d.returnValue === 'ja'), { once: true }));
+}
 
 function toast(tekst) {
   const t = $('#toast');
@@ -128,11 +144,11 @@ function updateVerhaalStats() {
     : '';
 }
 
-function versnipper() {
+async function versnipper() {
   const p = project();
   if (!p.verhaal.trim()) { status('#status-verhaal', 'Plak eerst een verhaal.', 'error'); return; }
   const aantal = Math.max(1, Math.min(30, parseInt($('#aantal-stops').value, 10) || 7));
-  if (p.stops.length && !confirm(`Er zijn al ${p.stops.length} stops. Overschrijven met een nieuwe versnippering?`)) return;
+  if (p.stops.length && !await bevestig(`Er zijn al ${p.stops.length} stops. Overschrijven met een nieuwe versnippering?`, 'Overschrijven')) return;
   const delen = versnipperVerhaal(p.verhaal, aantal, $('#methode').value);
   p.stops = delen.map(d => nieuweStop({ titel: d.titel, verhaal: d.verhaal }));
   if ($('#auto-puzzels').checked) wijsPuzzelsToe(p);
@@ -178,7 +194,7 @@ async function aiVersnipperen() {
   if (!instellingen.apiKey) { openInstellingen('Vul een OpenAI API key in om AI te gebruiken.'); return; }
   const p = project();
   if (!p.verhaal.trim()) { status('#status-verhaal', 'Plak eerst een verhaal.', 'error'); return; }
-  if (p.stops.length && !confirm(`Er zijn al ${p.stops.length} stops. Overschrijven?`)) return;
+  if (p.stops.length && !await bevestig(`Er zijn al ${p.stops.length} stops. Overschrijven?`, 'Overschrijven')) return;
   const aantal = Math.max(2, Math.min(20, parseInt($('#aantal-stops').value, 10) || 7));
   const knop = $('#btn-ai-versnipper');
   knop.disabled = true;
@@ -409,7 +425,7 @@ async function routeKlik(e) {
     return;
   }
   if (actie === 'verwijder') {
-    if (!confirm(`Stop ${i + 1} "${stop.titel}" verwijderen?`)) return;
+    if (!await bevestig(`Stop ${i + 1} "${stop.titel}" verwijderen?`, 'Verwijderen')) return;
     p.stops.splice(i, 1);
     opslaan(); renderRoute();
     return;
@@ -838,16 +854,16 @@ function koppel() {
     kiesProject(kopie.id);
     toast('Project gedupliceerd.');
   });
-  $('#btn-verwijder-project').addEventListener('click', () => {
-    if (!confirm(`Project "${project().naam}" definitief verwijderen?`)) return;
+  $('#btn-verwijder-project').addEventListener('click', async () => {
+    if (!await bevestig(`Project "${project().naam}" definitief verwijderen?`, 'Verwijderen')) return;
     projecten = projecten.filter(p => p.id !== actiefId);
     if (!projecten.length) projecten.push(nieuwProject());
     kiesProject(projecten[0].id);
   });
 
-  $('#btn-voorbeeld').addEventListener('click', () => {
+  $('#btn-voorbeeld').addEventListener('click', async () => {
     const p = project();
-    if (p.verhaal.trim() && !confirm('Huidig verhaal vervangen door het voorbeeld?')) return;
+    if (p.verhaal.trim() && !await bevestig('Huidig verhaal vervangen door het voorbeeld?', 'Vervangen')) return;
     Object.assign(p, {
       verhaal: VOORBEELD_VERHAAL,
       naam: p.naam === 'Nieuw stadspel' || p.naam === 'Mijn eerste stadspel' ? 'De Verdwenen Sleutel' : p.naam,
@@ -906,7 +922,7 @@ function koppel() {
   $('#instellingen').addEventListener('close', () => {
     instellingen.apiKey = $('#set-key').value.trim();
     instellingen.model = $('#set-model').value.trim() || 'gpt-4o-mini';
-    localStorage.setItem(OPSLAG.instellingen, JSON.stringify(instellingen));
+    opslag.set(OPSLAG.instellingen, JSON.stringify(instellingen));
     updateBadges();
     renderView();
   });
@@ -914,6 +930,10 @@ function koppel() {
 
 laad();
 koppel();
+if (ingesloten) {
+  document.body.classList.add('ingesloten');
+  $('#ingesloten-melding').hidden = false;
+}
 renderProjectSelect();
 renderVerhaal();
 updateBadges();
