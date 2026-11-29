@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stadspel Studio – verhaal versnipperen tot puzzelroute</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🗝️</span>
+      <div>
+        <h1>Stadspel Studio</h1>
+        <p>Van verhaal naar puzzelroute</p>
+      </div>
+    </div>
+    <div class="project-bar">
+      <select id="project-select" aria-label="Kies project"></select>
+      <button class="btn btn-ghost" id="btn-nieuw" title="Nieuw project">＋ Nieuw</button>
+      <button class="btn btn-ghost" id="btn-dupliceer" title="Dupliceer project">⧉</button>
+      <button class="btn btn-ghost" id="btn-verwijder-project" title="Verwijder project">🗑</button>
+      <button class="btn btn-ghost" id="btn-instellingen" title="Instellingen">⚙️</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="verhaal" class="active">1. Verhaal</button>
+    <button data-tab="route">2. Route &amp; puzzels <span class="badge" id="badge-stops"></span></button>
+    <button data-tab="bank">Puzzelbank</button>
+    <button data-tab="generator">Codegenerator</button>
+    <button data-tab="check">3. Check <span class="badge warn" id="badge-check"></span></button>
+    <button data-tab="test">4. Testspelen</button>
+    <button data-tab="export">5. Export</button>
+  </nav>
+
+  <main>
+    <!-- VERHAAL -->
+    <section class="view active" id="view-verhaal">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Projectgegevens</h2>
+          <label>Naam van het spel <input data-p="naam" placeholder="bijv. De Verdwenen Sleutel"></label>
+          <div class="row">
+            <label>Stad <input data-p="stad" placeholder="bijv. Haarlem"></label>
+            <label>Thema / genre <input data-p="thema" placeholder="bijv. historische spionage"></label>
+          </div>
+          <div class="row">
+            <label>Doelgroep
+              <select data-p="doelgroep">
+                <option value="">Iedereen</option>
+                <option value="kinderen">Kinderen (8-12)</option>
+                <option value="families">Families</option>
+                <option value="volwassenen">Volwassenen</option>
+                <option value="teams">Teamuitje / bedrijven</option>
+              </select>
+            </label>
+            <label>Moeilijkheid
+              <select data-p="moeilijkheid" data-num>
+                <option value="1">Makkelijk</option>
+                <option value="2">Gemiddeld</option>
+                <option value="3">Pittig</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label>Speelduur (min) <input type="number" min="15" step="5" data-p="duur" data-num></label>
+            <label>Looptijd per stop (min) <input type="number" min="0" step="1" data-p="looptijd" data-num></label>
+          </div>
+          <label>Eindcode / meta-oplossing <small>(optioneel: elke stop levert een letter op)</small>
+            <div class="inline">
+              <input data-p="eindwoord" placeholder="bijv. POORT">
+              <button class="btn btn-ghost" id="btn-verdeel-eindwoord" title="Verdeel de letters over de stops">Verdeel over stops</button>
+            </div>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Versnipperen</h2>
+          <p class="muted">Plak je verhaal hieronder en kies in hoeveel stukken het moet. Tip: zet zelf <code>---</code> of <code>## Titel</code> op een eigen regel om de knippunten te bepalen.</p>
+          <div class="row">
+            <label>Aantal stops <input type="number" id="aantal-stops" min="2" max="30" value="7"></label>
+            <label>Methode
+              <select id="methode">
+                <option value="auto">Automatisch (gelijke stukken)</option>
+                <option value="alinea">Eén stop per alinea</option>
+                <option value="markering">Volgens mijn --- / ## markeringen</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="auto-puzzels" checked> Meteen puzzelideeën toewijzen</label>
+          <label class="check"><input type="checkbox" id="ai-herschrijf"> (AI) Tekst licht herschrijven voor spanning</label>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-versnipper">✂️ Versnipper verhaal</button>
+            <button class="btn btn-secondary ai-only" id="btn-ai-versnipper">🤖 Versnipper met AI</button>
+          </div>
+          <p class="status" id="status-verhaal" role="status"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Verhaal</h2>
+          <div class="muted small" id="verhaal-stats"></div>
+          <button class="btn btn-ghost" id="btn-voorbeeld">Laad voorbeeldverhaal</button>
+        </div>
+        <textarea data-p="verhaal" id="verhaal" rows="16" placeholder="Plak of schrijf hier het volledige verhaal van je stadspel…"></textarea>
+      </div>
+    </section>
+
+    <!-- ROUTE -->
+    <section class="view" id="view-route">
+      <div class="route-toolbar">
+        <div class="arc" id="arc"></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="btn-alles-in">Alles inklappen</button>
+          <button class="btn btn-ghost" id="btn-alles-uit">Alles uitklappen</button>
+          <button class="btn btn-secondary" id="btn-stop-toevoegen">＋ Stop toevoegen</button>
+        </div>
+      </div>
+      <div id="stops"></div>
+    </section>
+
+    <!-- PUZZELBANK -->
+    <section class="view" id="view-bank">
+      <div class="card">
+        <div class="filters">
+          <input id="bank-zoek" type="search" placeholder="Zoek op naam, woord uit je verhaal (bijv. 'schip', 'klok')…">
+          <select id="bank-cat"><option value="">Alle categorieën</option></select>
+          <select id="bank-moeilijk">
+            <option value="">Elke moeilijkheid</option>
+            <option value="1">Makkelijk</option><option value="2">Gemiddeld</option><option value="3">Pittig</option>
+          </select>
+          <label class="check"><input type="checkbox" id="bank-loc"> Alleen locatiegebonden</label>
+        </div>
+      </div>
+      <div class="bank-grid" id="bank-grid"></div>
+    </section>
+
+    <!-- GENERATOR -->
+    <section class="view" id="view-generator">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Codegenerator</h2>
+          <p class="muted">Typ een antwoord of boodschap en versleutel het. Met één klik zet je de code in een stop.</p>
+          <label>Tekst <input id="gen-tekst" placeholder="bijv. DE SLEUTEL LIGT ONDER DE BRUG"></label>
+          <label>Methode <select id="gen-methode"></select></label>
+          <div id="gen-opties" class="row"></div>
+          <label>Resultaat</label>
+          <div class="gen-output" id="gen-output"></div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="gen-kopieer">📋 Kopieer</button>
+            <select id="gen-stop"></select>
+            <button class="btn btn-secondary" id="gen-gebruik">Gebruik in stop</button>
+          </div>
+          <p class="status" id="status-gen" role="status"></p>
+        </div>
+        <div class="card">
+          <h2>Spiekbriefjes</h2>
+          <div id="spiek"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHECK -->
+    <section class="view" id="view-check">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Speelduur</h2>
+          <div id="check-tijd"></div>
+          <h2>Moeilijkheidscurve</h2>
+          <div class="curve" id="check-curve"></div>
+          <h2>Puzzelmix</h2>
+          <div id="check-mix"></div>
+        </div>
+        <div class="card">
+          <h2>Aandachtspunten</h2>
+          <ul class="checklist" id="check-lijst"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEST -->
+    <section class="view" id="view-test">
+      <div class="phone">
+        <div class="phone-screen" id="test-scherm"></div>
+      </div>
+    </section>
+
+    <!-- EXPORT -->
+    <section class="view" id="view-export">
+      <div class="card">
+        <h2>Exporteren &amp; delen</h2>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="exp-print">🖨️ Draaiboek printen / PDF</button>
+          <button class="btn btn-secondary" id="exp-md">⬇️ Markdown</button>
+          <button class="btn btn-secondary" id="exp-json">⬇️ Projectbestand (JSON)</button>
+          <button class="btn btn-ghost" id="exp-kopieer">📋 Kopieer als tekst</button>
+          <label class="btn btn-ghost file-btn">⬆️ Importeer JSON <input type="file" id="exp-import" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="status" id="status-export" role="status"></p>
+      </div>
+      <div class="card draaiboek" id="draaiboek"></div>
+    </section>
+  </main>
+
+  <dialog id="instellingen">
+    <form method="dialog" class="dialog-body">
+      <h2>Instellingen</h2>
+      <p class="muted">De app werkt volledig zonder AI. Met een OpenAI API key kun je het verhaal laten versnipperen en per stop extra puzzelideeën laten bedenken.</p>
+      <label>OpenAI API key <input type="password" id="set-key" placeholder="sk-..." autocomplete="off"></label>
+      <label>Model <input id="set-model" placeholder="gpt-4o-mini"></label>
+      <p class="hint">Je key blijft lokaal in je browser en gaat rechtstreeks naar OpenAI. Projecten worden opgeslagen in deze browser; exporteer ze als JSON als back-up.</p>
+      <div class="btn-row end"><button class="btn btn-primary" value="ok">Opslaan</button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="puzzles.js"></script>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
