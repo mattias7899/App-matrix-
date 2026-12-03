@@ -1,0 +1,20 @@
+{
+  "name": "projection-mapping-calibrator",
+  "version": "1.0.0",
+  "description": "Browser-based projector (beamer) calibration for 3D projection mapping with Three.js + OpenCV.js and export to Blender.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --import ./tests/helpers/register-three.mjs --test tests/*.test.mjs",
+    "test:blender": "node tests/blender/run-blender-check.mjs",
+    "test:e2e": "node tests/e2e/app.e2e.mjs",
+    "build": "node scripts/build-standalone.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

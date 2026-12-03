@@ -1,0 +1,1034 @@
+/*
+ * app.css — dark control UI around a pure black projection stage.
+ *
+ * States on <body>:
+ *   .beamer     fullscreen Beamer Mode: side panel hidden, stage covers the whole screen,
+ *               floating panel shown instead
+ *   .ui-hidden  H pressed: side panel (windowed) or floating panel (beamer) hidden
+ *   .idle       beamer mode + no mouse movement for a while: cursor hidden
+ */
+
+:root {
+  --bg: #000000;
+  --panel: #0d1015;
+  --panel-2: #141922;
+  --panel-3: #1b2230;
+  --line: #262e3b;
+  --text: #d8dee7;
+  --muted: #8b95a3;
+  --dim: #5b6575;
+  --accent: #00e5ff;
+  --accent-ink: #00262b;
+  --select: #ffd400;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --radius: 6px;
+  --panel-width: 372px;
+  font-size: 13px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ------------------------------------------------------------------ side panel */
+
+#panel {
+  width: var(--panel-width);
+  flex: 0 0 var(--panel-width);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+body.beamer #panel,
+body.ui-hidden #panel {
+  display: none;
+}
+
+.panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+h1 {
+  font-size: 15px;
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+h1 span {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.history {
+  display: flex;
+  gap: 4px;
+}
+
+section {
+  padding: 14px 16px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+
+h2 small {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dim);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.step {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--panel-3);
+  color: var(--accent);
+  font-size: 11px;
+}
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+code {
+  font: 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--accent);
+}
+
+.panel-foot {
+  padding: 12px 16px 20px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* ------------------------------------------------------------------ form controls */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+  min-width: 0;
+}
+
+.field > span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.field > em {
+  position: absolute;
+  right: 8px;
+  bottom: 7px;
+  font-style: normal;
+  color: var(--dim);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.grid3 .field,
+.grid2 .field {
+  position: relative;
+}
+
+.field.inline,
+.inline {
+  flex-direction: row;
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.field.inline > span {
+  color: var(--dim);
+}
+
+.field.check,
+label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  display: flex;
+  margin: 4px 0;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.field.check > span,
+label.check > span {
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+}
+
+.checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+  margin-top: 4px;
+}
+
+input[type='number'],
+input[type='text'],
+select {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.grid3 input[type='number'] {
+  padding-right: 26px;
+}
+
+input[type='number']:focus,
+input[type='text']:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+input[type='color'] {
+  width: 100%;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  cursor: pointer;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+output {
+  color: var(--text);
+  margin-left: 4px;
+}
+
+button,
+.file-btn > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-3);
+  color: var(--text);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+button:hover:not(:disabled),
+.file-btn:hover > span {
+  border-color: #3a4558;
+  background: #222b3b;
+}
+
+button:focus-visible,
+.file-btn:focus-within > span {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.primary:hover:not(:disabled) {
+  background: #5cf0ff;
+  border-color: #5cf0ff;
+}
+
+button.big {
+  width: 100%;
+  min-height: 38px;
+  margin-top: 10px;
+  font-size: 13.5px;
+}
+
+button.icon {
+  min-width: 30px;
+  padding: 0 6px;
+  font-size: 15px;
+}
+
+button.active {
+  border-color: var(--select);
+  color: var(--select);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.row > button,
+.row > .file-btn {
+  flex: 1 1 auto;
+}
+
+.file-btn {
+  display: flex;
+  position: relative;
+  margin: 0 0 8px;
+}
+
+.file-btn > span {
+  width: 100%;
+}
+
+.file-btn.small {
+  margin: 0;
+}
+
+.file-btn input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+
+.seg {
+  display: flex;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.seg button {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.seg button.active {
+  background: var(--panel-3);
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+details.sub {
+  margin-top: 10px;
+}
+
+details.sub > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+details.sub[open] > summary {
+  color: var(--text);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------------------------ OpenCV status */
+
+.cv-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cv-status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.cv-status.loading .dot {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.cv-status.ready .dot {
+  background: var(--ok);
+}
+
+.cv-status.error .dot {
+  background: var(--bad);
+}
+
+.cv-status.error {
+  color: var(--bad);
+  white-space: pre-line;
+}
+
+.cv-status .bar {
+  flex: 1 0 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.cv-status.ready .bar,
+.cv-status.error .bar {
+  display: none;
+}
+
+#cv-bar {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ------------------------------------------------------------------ anchor list */
+
+.anchor-summary {
+  margin: 8px 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.anchor-summary b {
+  color: var(--text);
+}
+
+.anchor-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.anchor-list:empty::after {
+  content: 'Nog geen ankers — kies punten op het model.';
+  display: block;
+  padding: 10px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.anchor {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.anchor:last-child {
+  border-bottom: 0;
+}
+
+.anchor:hover {
+  background: var(--panel-2);
+}
+
+.anchor.selected {
+  background: #262310;
+  box-shadow: inset 3px 0 0 var(--select);
+}
+
+.anchor .badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.anchor.placed .badge {
+  border-style: solid;
+  background: rgba(0, 229, 255, 0.12);
+}
+
+.anchor.selected .badge {
+  border-color: var(--select);
+  color: var(--select);
+}
+
+.anchor .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.anchor .name small {
+  display: block;
+  color: var(--dim);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.anchor .state {
+  font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--dim);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.anchor .state .good {
+  color: var(--ok);
+}
+
+.anchor .state .mid {
+  color: var(--warn);
+}
+
+.anchor .state .bad {
+  color: var(--bad);
+}
+
+.anchor .acts {
+  display: flex;
+  gap: 2px;
+}
+
+.anchor .acts button {
+  min-height: 24px;
+  min-width: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.anchor .acts button:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.anchor .acts button.on {
+  color: var(--bad);
+}
+
+.anchor.is-hidden .name,
+.anchor.is-hidden .badge {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+/* ------------------------------------------------------------------ results */
+
+.solve-status {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.solve-status:empty {
+  display: none;
+}
+
+.solve-status.warn {
+  color: var(--warn);
+}
+
+.solve-status.error {
+  color: var(--bad);
+}
+
+.results {
+  margin-top: 10px;
+}
+
+.results .pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--panel-3);
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.results .pill.ok {
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--ok);
+}
+
+.results .pill.warn {
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--warn);
+}
+
+.results .pill.bad {
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--bad);
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.kv dt {
+  color: var(--muted);
+}
+
+.kv dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.kv dd.big {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.kv dd .good {
+  color: var(--ok);
+}
+
+.kv dd .mid {
+  color: var(--warn);
+}
+
+.kv dd .bad {
+  color: var(--bad);
+}
+
+.kv .sep {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  color: var(--dim);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.warnings {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warnings li {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--warn);
+  background: rgba(251, 191, 36, 0.07);
+  color: #f3d58a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.shortcuts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.shortcuts td {
+  padding: 3px 0;
+  vertical-align: top;
+  border-bottom: 1px solid var(--panel-3);
+}
+
+.shortcuts td:first-child {
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  white-space: nowrap;
+  padding-right: 10px;
+}
+
+.model-info {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.model-info:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ stage (projection) */
+
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+}
+
+#frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #000;
+}
+
+#frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#overlay {
+  outline: none;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+#overlay.dragging {
+  cursor: grabbing !important;
+}
+
+body.idle #overlay,
+body.idle #stage {
+  cursor: none;
+}
+
+/* ------------------------------------------------------------------ floating panel (beamer mode) */
+
+.floating {
+  display: none;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  width: 236px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(13, 16, 21, 0.94);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  font-size: 12px;
+  user-select: none;
+}
+
+body.beamer .floating {
+  display: block;
+}
+
+body.beamer.ui-hidden .floating {
+  display: none;
+}
+
+.fp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.fp-rms {
+  margin-left: auto;
+  font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted);
+}
+
+.fp-head button {
+  min-height: 24px;
+  min-width: 24px;
+  font-size: 12px;
+}
+
+.fp-body {
+  padding: 8px 10px 10px;
+}
+
+.fp-anchor {
+  margin-bottom: 8px;
+  font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text);
+  min-height: 34px;
+}
+
+.fp-anchor b {
+  color: var(--select);
+}
+
+.fp-anchor .good {
+  color: var(--ok);
+}
+
+.fp-anchor .mid {
+  color: var(--warn);
+}
+
+.fp-anchor .bad {
+  color: var(--bad);
+}
+
+.fp-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 30px);
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.fp-pad button {
+  font-size: 15px;
+}
+
+.fp-pad button[data-nudge='0,-1'] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.fp-pad button[data-nudge='-1,0'] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.fp-pad button[data-nudge='0,1'] {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.fp-pad button[data-nudge='1,0'] {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.fp-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.fp-row button {
+  flex: 1;
+  min-height: 28px;
+  padding: 0 4px;
+}
+
+.fp-hint {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.fp-hint kbd {
+  font-size: 10px;
+}
+
+/* ------------------------------------------------------------------ toasts */
+
+.toasts {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: min(460px, calc(100% - 32px));
+  pointer-events: none;
+}
+
+body.beamer.ui-hidden .toasts {
+  display: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: rgba(20, 25, 34, 0.97);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.4;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+  animation: toast-in 0.18s ease-out;
+}
+
+.toast-ok {
+  border-left-color: var(--ok);
+}
+
+.toast-warn {
+  border-left-color: var(--warn);
+}
+
+.toast-error {
+  border-left-color: var(--bad);
+}
+
+.toast button {
+  min-height: 26px;
+  flex: 0 0 auto;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ small screens */
+
+@media (max-width: 760px) {
+  #app {
+    flex-direction: column-reverse;
+  }
+
+  #panel {
+    width: 100%;
+    flex: 0 0 55%;
+    height: auto;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  #stage {
+    height: auto;
+    flex: 1 1 45%;
+  }
+}

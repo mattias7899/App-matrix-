@@ -1,0 +1,4 @@
+{
+  "//": "opencv.js is a UMD/CommonJS bundle; this keeps Node from treating it as an ES module (the browser ignores this file).",
+  "type": "commonjs"
+}

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projection Mapping Kalibratie → Blender</title>
+  <meta name="description" content="Kalibreer je beamer voor 3D projection mapping (Three.js + OpenCV.js solvePnP) en exporteer de camera naar Blender.">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- BUILD:IMPORTMAP -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+  <!-- /BUILD:IMPORTMAP -->
+</head>
+<body>
+  <div id="app">
+    <!-- ================================================================ side panel -->
+    <aside id="panel" aria-label="Bediening">
+      <header class="panel-head">
+        <div class="title-row">
+          <h1>Projection Mapping <span>Kalibratie</span></h1>
+          <div class="history">
+            <button type="button" id="btn-undo" class="icon" title="Ongedaan maken (Ctrl+Z)">↶</button>
+            <button type="button" id="btn-redo" class="icon" title="Opnieuw (Ctrl+Shift+Z)">↷</button>
+          </div>
+        </div>
+        <div id="cv-status" class="cv-status loading" role="status">
+          <span class="dot"></span><span id="cv-text">OpenCV.js laden…</span>
+          <div class="bar"><div id="cv-bar"></div></div>
+        </div>
+      </header>
+
+      <!-- 1. Beamer ----------------------------------------------------------- -->
+      <section>
+        <h2><span class="step">1</span> Beamer</h2>
+        <label class="field">
+          <span>Resolutie</span>
+          <select id="proj-preset">
+            <option value="1920x1080">1920 × 1080 (Full HD)</option>
+            <option value="1280x720">1280 × 720 (HD)</option>
+            <option value="1280x800">1280 × 800 (WXGA)</option>
+            <option value="1366x768">1366 × 768</option>
+            <option value="1024x768">1024 × 768 (XGA)</option>
+            <option value="1400x1050">1400 × 1050 (SXGA+)</option>
+            <option value="1600x1200">1600 × 1200 (UXGA)</option>
+            <option value="1920x1200">1920 × 1200 (WUXGA)</option>
+            <option value="2560x1440">2560 × 1440</option>
+            <option value="2560x1600">2560 × 1600</option>
+            <option value="3840x2160">3840 × 2160 (4K UHD)</option>
+            <option value="4096x2160">4096 × 2160 (DCI 4K)</option>
+            <option value="custom">Aangepast…</option>
+          </select>
+        </label>
+        <div class="field inline">
+          <input type="number" id="proj-w" min="16" max="16384" step="1" aria-label="Breedte (px)">
+          <span>×</span>
+          <input type="number" id="proj-h" min="16" max="16384" step="1" aria-label="Hoogte (px)">
+          <span>px</span>
+          <button type="button" id="proj-detect" title="Resolutie van het scherm waarop dit venster staat">Detecteer</button>
+        </div>
+        <div id="screens-block" class="field" hidden>
+          <span>Doelscherm</span>
+          <div class="inline">
+            <select id="screen-select"><option value="">Huidig scherm</option></select>
+            <button type="button" id="screens-find" title="Window Management API: alle schermen tonen">Zoek schermen</button>
+          </div>
+        </div>
+        <button type="button" id="btn-beamer" class="primary big">⛶ Toggle Fullscreen (Beamer Mode)</button>
+        <p class="hint">Sleep dit venster naar de beamer (of kies een doelscherm) en druk op <kbd>F</kbd>. Met <kbd>H</kbd> verberg je de interface zodat alleen de lijnen oplichten.</p>
+      </section>
+
+      <!-- 2. Object ----------------------------------------------------------- -->
+      <section>
+        <h2><span class="step">2</span> Object</h2>
+        <div class="seg" role="group" aria-label="Objecttype">
+          <button type="button" id="kind-box" data-kind="box">Doos / balk</button>
+          <button type="button" id="kind-custom" data-kind="custom">Eigen model</button>
+        </div>
+        <div id="box-fields">
+          <div class="grid3">
+            <label class="field"><span>Breedte X</span><input type="number" id="box-w" min="0.1" step="0.1"><em>cm</em></label>
+            <label class="field"><span>Hoogte Y</span><input type="number" id="box-h" min="0.1" step="0.1"><em>cm</em></label>
+            <label class="field"><span>Diepte Z</span><input type="number" id="box-d" min="0.1" step="0.1"><em>cm</em></label>
+          </div>
+          <p class="hint">De doos staat op de grond met het midden van de onderkant in (0,0,0); de voorkant wijst naar +Z (Blender: −Y).</p>
+        </div>
+        <div id="custom-fields">
+          <label class="file-btn">
+            <input type="file" id="model-file" accept=".obj,.glb,.gltf">
+            <span>⇪ Upload .obj / .glb</span>
+          </label>
+          <div id="model-info" class="model-info"></div>
+          <div class="grid3">
+            <label class="field"><span>Eenheid</span>
+              <select id="model-unit">
+                <option value="m">meter</option><option value="cm">centimeter</option><option value="mm">millimeter</option>
+                <option value="in">inch</option><option value="ft">foot</option>
+              </select>
+            </label>
+            <label class="field"><span>Boven-as</span>
+              <select id="model-up"><option value="y">Y-up (OBJ/glTF)</option><option value="z">Z-up (CAD)</option></select>
+            </label>
+            <label class="field check"><input type="checkbox" id="model-recenter"><span>Centreer op grond</span></label>
+          </div>
+          <div class="row">
+            <button type="button" id="model-pick" title="Klik op hoekpunten van het model om ankers toe te voegen">✚ Ankers kiezen (P)</button>
+            <button type="button" id="model-suggest">Auto: 8 hoekpunten</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Anchors ----------------------------------------------------------- -->
+      <section>
+        <h2><span class="step">3</span> Ankers</h2>
+        <p class="hint">Sleep elk anker naar de bijbehorende fysieke hoek. <kbd>←↑↓→</kbd> = 1 px, <kbd>Shift</kbd>+pijl = 10 px. Minimaal 6 ankers op meerdere vlakken voor FOV en lens shift.</p>
+        <p id="anchor-summary" class="anchor-summary"></p>
+        <ol id="anchor-list" class="anchor-list"></ol>
+        <div class="row">
+          <button type="button" id="anchors-unplace-all">Alle loslaten</button>
+          <button type="button" id="camera-reset">Camera resetten</button>
+          <button type="button" id="nav-toggle" title="Grove uitlijning met de muis voordat je ankers plaatst">Camera vrij (V)</button>
+        </div>
+        <details class="sub">
+          <summary>Eigen 3D-punt toevoegen (X, Y, Z)</summary>
+          <div class="grid3">
+            <label class="field"><span>X</span><input type="number" id="man-x" step="0.1" value="0"><em>cm</em></label>
+            <label class="field"><span>Y</span><input type="number" id="man-y" step="0.1" value="0"><em>cm</em></label>
+            <label class="field"><span>Z</span><input type="number" id="man-z" step="0.1" value="0"><em>cm</em></label>
+          </div>
+          <div class="field inline">
+            <input type="text" id="man-name" placeholder="naam (optioneel)" maxlength="40">
+            <button type="button" id="man-add">Toevoegen</button>
+          </div>
+        </details>
+      </section>
+
+      <!-- 4. Calibration ------------------------------------------------------ -->
+      <section>
+        <h2><span class="step">4</span> Kalibratie <small>OpenCV solvePnP</small></h2>
+        <label class="field"><span>Brandpunt / FOV</span>
+          <select id="solver-focal">
+            <option value="estimate">Schatten uit de ankers</option>
+            <option value="fixed">Vast: bekende throw ratio</option>
+          </select>
+        </label>
+        <label class="field" id="throw-field"><span>Throw ratio (afstand ÷ beeldbreedte)</span>
+          <input type="number" id="solver-throw" min="0.05" max="50" step="0.01">
+        </label>
+        <label class="field"><span>Lens shift / offset</span>
+          <select id="solver-pp">
+            <option value="vertical">Verticaal (meeste beamers)</option>
+            <option value="free">Horizontaal + verticaal</option>
+            <option value="center">Geen (hoofdpunt in het midden)</option>
+          </select>
+        </label>
+        <label class="field"><span>PnP-methode (eindpose)</span>
+          <select id="solver-method">
+            <option value="ITERATIVE">SOLVEPNP_ITERATIVE (Levenberg–Marquardt)</option>
+            <option value="EPNP">SOLVEPNP_EPNP</option>
+            <option value="SQPNP">SOLVEPNP_SQPNP</option>
+          </select>
+        </label>
+        <label class="field check"><input type="checkbox" id="solver-auto"><span>Realtime oplossen tijdens slepen</span></label>
+        <button type="button" id="btn-solve" class="primary" disabled>Bereken kalibratie (R)</button>
+        <div id="solve-status" class="solve-status"></div>
+        <div id="results" class="results"></div>
+      </section>
+
+      <!-- 5. Display ------------------------------------------------------------ -->
+      <section>
+        <h2><span class="step">5</span> Weergave</h2>
+        <div class="grid2">
+          <label class="field"><span>Lijnkleur</span><input type="color" id="disp-line-color"></label>
+          <label class="field"><span>Lijndikte <output id="disp-line-width-out"></output></span><input type="range" id="disp-line-width" min="1" max="8" step="0.5"></label>
+          <label class="field"><span>Ankerkleur</span><input type="color" id="disp-anchor-color"></label>
+          <label class="field"><span>Kruisgrootte <output id="disp-cross-out"></output></span><input type="range" id="disp-cross" min="6" max="60" step="1"></label>
+          <label class="field"><span>Vlakken</span>
+            <select id="disp-faces">
+              <option value="off">Uit (alleen lijnen)</option>
+              <option value="white">Wit — object verlichten</option>
+              <option value="colors">Kleur per vlak</option>
+            </select>
+          </label>
+          <label class="field"><span>Helderheid vlakken</span><input type="range" id="disp-brightness" min="0.05" max="1" step="0.05"></label>
+          <label class="field"><span>Lijnen</span>
+            <select id="disp-wireframe">
+              <option value="edges">Kenmerkende randen</option>
+              <option value="all">Alle driehoeken</option>
+            </select>
+          </label>
+          <label class="field"><span>Tekstgrootte <output id="disp-label-out"></output></span><input type="range" id="disp-label" min="8" max="48" step="1"></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="disp-hidden"><span>Verberg achterliggende lijnen</span></label>
+          <label class="check"><input type="checkbox" id="disp-labels"><span>Ankernummers</span></label>
+          <label class="check"><input type="checkbox" id="disp-unplaced"><span>Niet-geplaatste ankers</span></label>
+          <label class="check"><input type="checkbox" id="disp-residuals"><span>Afwijkingen (rood)</span></label>
+          <label class="check"><input type="checkbox" id="disp-hud"><span>Statusregel</span></label>
+          <label class="check"><input type="checkbox" id="disp-frame"><span>Beeldrand in Beamer Mode</span></label>
+        </div>
+      </section>
+
+      <!-- 6. Save & export ------------------------------------------------------ -->
+      <section>
+        <h2><span class="step">6</span> Opslaan &amp; export</h2>
+        <div class="row">
+          <button type="button" id="btn-save">💾 Sla kalibratie op (JSON)</button>
+          <button type="button" id="btn-load">⟲ Laad kalibratie</button>
+        </div>
+        <p class="hint" id="saved-info"></p>
+        <div class="row">
+          <button type="button" id="btn-download">Download .json</button>
+          <label class="file-btn small"><input type="file" id="import-file" accept=".json,application/json"><span>Importeer .json</span></label>
+        </div>
+        <details class="sub">
+          <summary>Blender-instellingen</summary>
+          <div class="grid2">
+            <label class="field"><span>Sensorbreedte</span><input type="number" id="exp-sensor" min="1" max="100" step="0.1"><em>mm</em></label>
+            <label class="field"><span>Objectnaam</span><input type="text" id="exp-obj" maxlength="60"></label>
+            <label class="field"><span>Cameranaam</span><input type="text" id="exp-cam" maxlength="60"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="exp-clear"><span>Scène volledig opschonen (alle objecten verwijderen)</span></label>
+          <label class="check"><input type="checkbox" id="exp-units"><span>Metrische eenheden, schaal 1.0 (1 BU = 1 m)</span></label>
+          <label class="check"><input type="checkbox" id="exp-join"><span>Driehoeken samenvoegen tot quads (eigen model)</span></label>
+        </details>
+        <button type="button" id="btn-export" class="primary big">⬇ Exporteer naar Blender (.py)</button>
+        <p class="hint">Blender ▸ Scripting ▸ Open ▸ Run Script. Het script maakt de collectie <code>ProjectionMapping_Setup</code>, het object, de camera en zet de viewport in Camera View.</p>
+      </section>
+
+      <section>
+        <details class="sub">
+          <summary>Sneltoetsen</summary>
+          <table id="shortcuts" class="shortcuts"></table>
+        </details>
+      </section>
+      <footer class="panel-foot">Alles draait lokaal in je browser · Three.js · OpenCV.js</footer>
+    </aside>
+
+    <!-- ================================================================ stage -->
+    <main id="stage">
+      <div id="frame">
+        <canvas id="gl"></canvas>
+        <canvas id="overlay" tabindex="0" aria-label="Projectiebeeld met kalibratie-ankers"></canvas>
+      </div>
+
+      <!-- floating panel (Beamer Mode) -->
+      <div id="floating" class="floating" role="dialog" aria-label="Beamer bediening">
+        <div class="fp-head" id="fp-head">
+          <span>Beamer Mode</span>
+          <span id="fp-rms" class="fp-rms"></span>
+          <button type="button" id="fp-hide" class="icon" title="Verbergen (H)">✕</button>
+        </div>
+        <div class="fp-body">
+          <div id="fp-anchor" class="fp-anchor">Geen anker geselecteerd</div>
+          <div class="fp-pad">
+            <button type="button" data-nudge="0,-1" title="1 px omhoog">↑</button>
+            <button type="button" data-nudge="-1,0" title="1 px links">←</button>
+            <button type="button" data-nudge="1,0" title="1 px rechts">→</button>
+            <button type="button" data-nudge="0,1" title="1 px omlaag">↓</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" id="fp-prev" title="Vorig anker (Shift+Tab)">◀</button>
+            <button type="button" id="fp-next" title="Volgend anker (Tab)">▶</button>
+            <button type="button" id="fp-unplace" title="Anker loslaten (Delete)">Loslaten</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" id="fp-undo" title="Ctrl+Z">↶</button>
+            <button type="button" id="fp-redo" title="Ctrl+Shift+Z">↷</button>
+            <button type="button" id="fp-solve" title="R">Bereken</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" id="fp-save" title="Ctrl+S">Opslaan</button>
+            <button type="button" id="fp-export">.py</button>
+            <button type="button" id="fp-exit" title="F / Esc">Exit</button>
+          </div>
+          <p class="fp-hint"><kbd>H</kbd> verbergen · <kbd>Tab</kbd> volgend anker · pijlen 1 px</p>
+        </div>
+      </div>
+      <div id="toasts" class="toasts" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <noscript><p style="color:#fff;padding:2em">Deze app heeft JavaScript nodig.</p></noscript>
+  <!-- BUILD:OPENCV -->
+  <!-- BUILD:APP -->
+  <script type="module" src="src/main.js"></script>
+  <!-- /BUILD:APP -->
+</body>
+</html>
