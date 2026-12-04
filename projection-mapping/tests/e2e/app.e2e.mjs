@@ -17,6 +17,8 @@
  *   6. Beamer Mode: fullscreen, floating panel, H, and a pixel check that the crosshair of an
  *      anchor lights exactly one projector pixel row and column,
  *   7. uploads an OBJ model, auto-suggests anchors and adds one in pick mode.
+ * The app opens in the 2D video mapper; the test first switches to the 3D calibrator with its tab
+ * (the 2D mode has its own test: mapper.e2e.mjs).
  */
 
 import assert from 'node:assert/strict';
@@ -176,10 +178,18 @@ console.log(`E2E — ${url}  (screenshots: ${shotDir})`);
 console.log(`Ground truth: f ${GT.fx.toFixed(1)} px, cy ${GT.cy.toFixed(1)} px, beamer at ${gtCentre.map((v) => v.toFixed(3)).join(', ')} m; visible corners: ${[...visible].join(' ')}`);
 
 try {
-  await step('app loads and OpenCV.js becomes ready', async () => {
+  await step('app loads, switch to the 3D calibrator, OpenCV.js becomes ready', async () => {
     await page.goto(url);
     await page.waitForFunction(() => window.pmc && window.pmc.store.ui.cv.status !== 'loading', null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => window.pmc.store.ui.mode), '2d', 'the app opens in the 2D video mapper');
+    await page.click('#tab-3d');
+    await page.waitForFunction(() => document.body.classList.contains('mode-3d'), null, { timeout: 2000 });
+    assert.equal(await page.isVisible('#gl'), true);
+    assert.equal(await page.isVisible('#gl2d'), false);
+    assert.equal(await page.isVisible('#btn-solve'), true);
+    assert.match(await page.title(), /^3D Blender Calibrator/);
     const s = await state(page);
+    assert.equal(s.ui.mode, '3d');
     assert.equal(s.ui.cv.status, 'ready', s.ui.cv.message);
     assert.equal(await page.isDisabled('#btn-solve'), false, 'solve button must be enabled once OpenCV is ready');
     assert.equal(s.doc.anchors.length, 8);
@@ -330,6 +340,7 @@ try {
     await download.saveAs(file);
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.equal(json.doc.anchors.filter((a) => a.placed).length, visible.size);
+    assert.equal(json.mapper && json.mapper.schema, 'projection-mapping-2d', 'the project file holds the 2D mapping as well');
     await page.setInputFiles('#import-file', file);
     await page.waitForFunction(() => /geïmporteerd/.test(document.getElementById('toasts').textContent));
     return download.suggestedFilename();
@@ -368,6 +379,14 @@ try {
     await page.keyboard.press('h');
     await page.waitForTimeout(100);
     assert.equal(await page.isVisible('#floating'), false, 'H must hide the floating panel');
+    const overlayAlpha = await page.evaluate(() => {
+      const c = document.getElementById('overlay');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let m = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > m) m = d[i];
+      return m;
+    });
+    assert.equal(overlayAlpha, 0, 'H must hide every anchor and crosshair (overlay transparent)');
     await shot(page, 'beamer-mode-verborgen.png');
     await page.keyboard.press('h');
     await page.click('#fp-exit');
@@ -422,6 +441,7 @@ try {
     await sp.goto(`file://${dist}`);
     await sp.waitForFunction(() => window.pmc && window.pmc.store.ui.cv.status !== 'loading', null, { timeout: 60000 });
     assert.equal(await sp.evaluate(() => window.pmc.store.ui.cv.status), 'ready', 'embedded OpenCV.js must load offline');
+    await sp.click('#tab-3d');
     const hidden = corners.filter((c) => !visible.has(c.key)).map((c) => c.key);
     const placed = Object.fromEntries([...visible].map((k) => [k, targets[k]]));
     await sp.evaluate(([hidden, placed]) => {
