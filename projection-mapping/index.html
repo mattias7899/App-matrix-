@@ -29,6 +29,14 @@
             <button type="button" id="btn-redo" class="icon" title="Opnieuw (Ctrl+Shift+Z)">↷</button>
           </div>
         </div>
+        <div class="project-row">
+          <button type="button" id="btn-projects" class="project-btn" title="Projecten: naam geven, nieuw, openen, kopie, back-up"><span aria-hidden="true">📁</span><span id="project-name" class="project-name">Project</span><span class="caret" aria-hidden="true">▾</span></button>
+          <span id="project-saved" class="project-saved" title="Alles wordt automatisch in het huidige project bewaard">✓ bewaard</span>
+        </div>
+        <div class="help-row">
+          <button type="button" id="btn-tutorial" class="tut-toggle" aria-pressed="false" title="Stap-voor-stap tutorial aan of uit">🎓 Tutorial: uit</button>
+          <button type="button" id="btn-help" title="Hulp, sneltoetsen en oplossingen voor problemen (?)">? Hulp</button>
+        </div>
         <div class="mode-tabs" role="tablist" aria-label="Modus">
           <button type="button" role="tab" id="tab-2d" data-mode-tab="2d" title="Vlakken, video's en afbeeldingen op de projectie uitlijnen (corner-pinning en mesh-warping)">2D Video Mapper</button>
           <button type="button" role="tab" id="tab-3d" data-mode-tab="3d" title="Beamer kalibreren op een 3D-object (solvePnP) en exporteren naar Blender">3D Blender Calibrator</button>
@@ -76,6 +84,10 @@
           </div>
         </div>
         <button type="button" id="btn-beamer" class="primary big">⛶ Toggle Fullscreen (Beamer Mode)</button>
+        <div class="row">
+          <button type="button" id="aid-focus" data-aid="focus" aria-pressed="false" title="Testbeeld over het hele beamerbeeld: scherpstellen, keystone en randen controleren (Esc = sluiten)">◎ Scherpstelbeeld</button>
+          <button type="button" id="aid-blackout" data-aid="blackout" aria-pressed="false" title="Het hele beeld zwart (B); de hendels blijven zichtbaar tot je H drukt">■ Blackout (B)</button>
+        </div>
         <p class="hint">Sleep dit venster naar de beamer (of kies een doelscherm) en druk op <kbd>F</kbd>. Met <kbd>H</kbd> verberg je de interface en alle controlepunten, zodat alleen <span data-mode="3d">de lijnen oplichten</span><span data-mode="2d">de beelden geprojecteerd worden</span>.</p>
       </section>
 
@@ -87,6 +99,9 @@
         <div class="row">
           <button type="button" id="m-add-quad" class="primary" data-m-act="addQuad" title="Nieuw vlak met 4 hoekpunten (N)">＋ Add Quad</button>
           <button type="button" id="m-add-grid" class="primary" data-m-act="addGrid" title="Nieuw onderverdeeld raster met 3 × 3 punten, voor gebogen vlakken (G)">＋ Add 3x3 Grid</button>
+        </div>
+        <div class="row">
+          <button type="button" id="m-add-mask" data-m-act="addMask" title="Zwart vlak bovenop alle andere: houdt een deel donker, zoals een deur of licht naast het object (M)">◼ ＋ Masker</button>
         </div>
         <ol id="m-surface-list" class="surface-list" aria-label="Vlakken, bovenaan de voorste laag"></ol>
         <p id="m-list-empty" class="hint" hidden>Nog geen vlakken — voeg een quad of raster toe.</p>
@@ -108,9 +123,10 @@
         <div id="m-sel-body">
           <label class="field"><span>Naam</span><input type="text" id="m-name" maxlength="60" data-m-needs-sel></label>
           <div id="m-surface-info" class="surface-info"></div>
-          <label class="field"><span>Beeld</span><select id="m-source" data-m-source></select></label>
+          <label class="field" data-m-when="content"><span>Beeld</span><select id="m-source" data-m-source></select></label>
           <label class="field" data-m-when="color"><span>Kleur</span><input type="color" id="m-color" data-m-prop="color"></label>
-          <label class="file-btn" title="Video (.mp4, .webm) of afbeelding (.png, .jpg) voor dit vlak"><input type="file" id="m-media-file" data-m-file="add"><span>⇪ Upload video / afbeelding</span></label>
+          <label class="file-btn" id="m-media-btn" data-m-when="content" title="Video (.mp4, .webm) of afbeelding (.png, .jpg) voor dit vlak"><input type="file" id="m-media-file" data-m-file="add"><span>⇪ Upload video / afbeelding</span></label>
+          <p class="hint" data-m-when="mask">Dit vlak is een <b>masker</b>: het blijft zwart en dekt af wat eronder ligt.</p>
           <div id="m-media-info" class="model-info" hidden></div>
           <label class="file-btn" id="m-relink" hidden><input type="file" data-m-file="relink"><span>Bestand opnieuw koppelen…</span></label>
           <div class="grid2">
@@ -139,6 +155,7 @@
           <div class="checks">
             <label class="check"><input type="checkbox" id="m-visible" data-m-prop="visible"><span>Zichtbaar</span></label>
             <label class="check"><input type="checkbox" id="m-locked" data-m-prop="locked"><span>Vergrendeld</span></label>
+            <label class="check" title="Zwart afdekken in plaats van een beeld tonen"><input type="checkbox" id="m-mask" data-m-prop="mask"><span>Masker (zwart)</span></label>
           </div>
           <details class="sub">
             <summary>Bijsnijden (een deel van het beeld tonen)</summary>
@@ -182,7 +199,11 @@
           <label class="field"><span>Lijnkleur</span><input type="color" id="m-disp-color" data-m-disp="outlineColor"></label>
           <label class="field"><span>Selectiekleur</span><input type="color" id="m-disp-selcolor" data-m-disp="selectedColor"></label>
         </div>
-        <p class="hint">Randlijnen, kruis en hendels zijn hulplijnen voor het uitlijnen: met <kbd>H</kbd> verdwijnen ze allemaal en worden alleen de beelden geprojecteerd.</p>
+        <div class="row">
+          <button type="button" id="aid-testall" data-aid="testAll" aria-pressed="false" title="Uitlijnraster op elk vlak in plaats van de video of afbeelding (T)">▦ Testbeeld overal (T)</button>
+          <button type="button" id="aid-solo" data-aid="solo" aria-pressed="false" title="Alleen het geselecteerde vlak projecteren, de rest zwart (S)">◉ Solo (S)</button>
+        </div>
+        <p class="hint">Randlijnen, kruis en hendels zijn hulplijnen voor het uitlijnen: met <kbd>H</kbd> verdwijnen ze allemaal en worden alleen de beelden geprojecteerd. <b>Testbeeld overal</b> en <b>Solo</b> veranderen alleen wat er geprojecteerd wordt, niet de mapping.</p>
       </section>
 
       <!-- 6. Save ------------------------------------------------------------- -->
@@ -197,7 +218,7 @@
           <button type="button" id="m-download" data-m-act="download">Download project .json</button>
           <label class="file-btn small"><input type="file" id="m-import-file" data-m-file="import" accept=".json,application/json"><span>Importeer .json</span></label>
         </div>
-        <p class="hint">Het projectbestand bevat de 2D-mapping én de 3D-kalibratie. Video's en afbeeldingen zitten er niet in: die blijven in deze browser bewaard; op een andere computer koppel je ze opnieuw.</p>
+        <p class="hint">Alles wordt ook automatisch in het huidige project (📁 bovenaan) bewaard. Het projectbestand (.json) bevat de 2D-mapping én de 3D-kalibratie. Video's en afbeeldingen zitten er niet in: die blijven in deze browser bewaard; op een andere computer koppel je ze opnieuw.</p>
         <div class="row"><button type="button" id="m-reset" data-m-act="reset">Nieuwe mapping</button></div>
       </section>
 
@@ -390,6 +411,8 @@
         <canvas id="gl" data-mode="3d"></canvas>
         <canvas id="gl2d" data-mode="2d"></canvas>
         <canvas id="overlay" tabindex="0" aria-label="Projectiebeeld met hendels en ankers"></canvas>
+        <canvas id="aid" aria-hidden="true"></canvas>
+        <div id="tut-ring" class="tut-ring" hidden></div>
       </div>
 
       <!-- floating panel (Beamer Mode) -->
@@ -398,6 +421,8 @@
           <span>Beamer Mode</span>
           <span id="fp-rms" class="fp-rms" data-mode="3d"></span>
           <span id="fp-mstatus" class="fp-rms" data-mode="2d"></span>
+          <button type="button" id="fp-tutorial" class="icon tut-toggle" aria-pressed="false" title="Tutorial aan/uit">🎓</button>
+          <button type="button" id="fp-help" class="icon" title="Hulp (?)">?</button>
           <button type="button" id="fp-hide" class="icon" title="Interface en controlepunten verbergen (H)">✕</button>
         </div>
         <div class="mode-tabs fp-tabs" role="tablist" aria-label="Modus">
@@ -427,6 +452,10 @@
             <button type="button" id="fp-export">.py</button>
             <button type="button" id="fp-exit" title="F / Esc">Exit</button>
           </div>
+          <div class="fp-row">
+            <button type="button" data-aid="blackout" aria-pressed="false" title="Blackout: alles zwart (B)">■ Zwart</button>
+            <button type="button" data-aid="focus" aria-pressed="false" title="Scherpstelbeeld (Esc = sluiten)">◎ Scherp</button>
+          </div>
           <p class="fp-hint"><kbd>H</kbd> verbergen · <kbd>Tab</kbd> volgend anker · pijlen 1 px</p>
         </div>
         <div class="fp-body" data-mode="2d">
@@ -454,6 +483,13 @@
             <button type="button" data-m-act="bringForward" title="Bring Forward">▲</button>
             <button type="button" data-m-act="sendBackward" title="Send Backward">▼</button>
             <button type="button" data-m-act="remove" title="Verwijderen (Delete)">✕</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" id="fp-add-mask" data-m-act="addMask" title="Nieuw masker (M)">◼ Masker</button>
+            <button type="button" data-aid="testAll" aria-pressed="false" title="Testbeeld op alle vlakken (T)">▦</button>
+            <button type="button" data-aid="solo" aria-pressed="false" title="Solo: alleen het geselecteerde vlak (S)">◉</button>
+            <button type="button" data-aid="blackout" aria-pressed="false" title="Blackout: alles zwart (B)">■</button>
+            <button type="button" data-aid="focus" aria-pressed="false" title="Scherpstelbeeld (Esc = sluiten)">◎</button>
           </div>
           <select class="fp-select" data-m-source aria-label="Beeld van dit vlak"></select>
           <div class="fp-row">
@@ -492,9 +528,109 @@
           <p class="fp-hint"><kbd>H</kbd> alles verbergen · <kbd>Tab</kbd> volgend punt · pijlen 1 px, <kbd>Shift</kbd> 10 px</p>
         </div>
       </div>
+      <!-- step-by-step tutorial (ui/helpUi.js) -->
+      <section id="tutorial" class="tutorial" aria-label="Tutorial" hidden>
+        <header id="tut-head" class="tut-head">
+          <span class="tut-badge">🎓 Tutorial <span id="tut-mode">2D</span></span>
+          <span id="tut-count" class="tut-count"></span>
+          <button type="button" id="tut-min" class="icon" title="Klein maken">–</button>
+          <button type="button" id="tut-close" class="icon" title="Tutorial uitzetten (weer aan met 🎓)">✕</button>
+        </header>
+        <div class="tut-bar" aria-hidden="true"><div id="tut-bar"></div></div>
+        <div class="tut-scroll">
+          <h3 id="tut-title"></h3>
+          <div id="tut-body" class="tut-body"></div>
+        </div>
+        <div class="tut-fixed">
+          <div id="tut-status" class="tut-status" aria-live="polite"></div>
+          <div id="tut-actions" class="tut-actions"></div>
+        </div>
+        <footer class="tut-nav">
+          <button type="button" id="tut-prev">◀ Vorige</button>
+          <button type="button" id="tut-next">Volgende ▶</button>
+        </footer>
+      </section>
+      <button type="button" id="tut-pill" class="tut-pill" title="Tutorial tonen" hidden>🎓 <span id="tut-pill-text"></span></button>
       <div id="toasts" class="toasts" aria-live="polite"></div>
     </main>
   </div>
+
+  <!-- ================================================================ windows -->
+  <dialog id="welcome" class="modal welcome" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">Welkom bij Projection Mapping</h2>
+    <p class="lead">Projecteer beelden precies op echte objecten. Waar wil je mee beginnen?</p>
+    <div class="welcome-choices">
+      <button type="button" class="choice" id="welcome-2d" data-welcome-mode="2d">
+        <span class="choice-icon" aria-hidden="true">▦</span>
+        <b>2D Video Mapper</b>
+        <span>Video's en afbeeldingen op vlakke delen: muren, dozen, panelen, decor. Hoeken slepen en klaar.</span>
+        <em>Aanbevolen om mee te beginnen</em>
+      </button>
+      <button type="button" class="choice" id="welcome-3d" data-welcome-mode="3d">
+        <span class="choice-icon" aria-hidden="true">⬚</span>
+        <b>3D Blender Calibrator</b>
+        <span>De beamer kalibreren op een 3D-object en zijn camera naar Blender exporteren om op maat te animeren.</span>
+        <em>Voor animaties in Blender</em>
+      </button>
+    </div>
+    <label class="check welcome-check"><input type="checkbox" id="welcome-tutorial" checked><span>Begeleid me stap voor stap (tutorial)</span></label>
+    <div class="welcome-foot">
+      <button type="button" id="welcome-skip">Ik ken de weg — zonder tutorial</button>
+      <span class="dim">De tutorial zet je altijd aan of uit met <b>🎓</b>; hulp opent met <kbd>?</kbd>.</span>
+    </div>
+  </dialog>
+
+  <dialog id="help" class="modal help-dialog" aria-labelledby="help-title">
+    <header class="modal-head">
+      <h2 id="help-title">Hulp</h2>
+      <button type="button" class="icon" data-close title="Sluiten (Esc)">✕</button>
+    </header>
+    <div class="modal-body">
+      <section class="help-block">
+        <h3>Tutorial</h3>
+        <div class="row">
+          <button type="button" id="help-tut-toggle" class="primary">🎓 Tutorial aanzetten</button>
+          <button type="button" id="help-tut-restart">↺ Opnieuw beginnen</button>
+        </div>
+        <ol id="help-steps" class="help-steps"></ol>
+        <label class="check"><input type="checkbox" id="help-hints"><span>Uitleg in de panelen tonen (de grijze toelichtingen)</span></label>
+      </section>
+      <section class="help-block">
+        <h3>Werkwijze in het kort</h3>
+        <ol id="help-workflow" class="help-workflow"></ol>
+      </section>
+      <section class="help-block">
+        <h3>Sneltoetsen</h3>
+        <table id="help-keys" class="shortcuts"></table>
+      </section>
+      <section class="help-block">
+        <h3>Problemen oplossen</h3>
+        <div id="help-faq" class="help-faq"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="projects" class="modal projects-dialog" aria-labelledby="projects-title">
+    <header class="modal-head">
+      <h2 id="projects-title">Projecten</h2>
+      <button type="button" class="icon" data-close title="Sluiten (Esc)">✕</button>
+    </header>
+    <div class="modal-body">
+      <label class="field"><span>Naam van het huidige project</span><input type="text" id="proj-name" maxlength="60" autocomplete="off"></label>
+      <p id="proj-info" class="hint"></p>
+      <div class="row">
+        <button type="button" id="proj-new" class="primary">＋ Nieuw project</button>
+        <button type="button" id="proj-saveas" title="Een kopie van dit project maken en daarin verder werken">⧉ Opslaan als kopie</button>
+      </div>
+      <div class="row">
+        <button type="button" id="proj-download" title="Back-up van dit project als .json-bestand">⬇ Download .json</button>
+        <label class="file-btn small" title="Een .json-projectbestand als nieuw project openen"><input type="file" id="proj-import" accept=".json,application/json"><span>⇪ Importeer .json als project</span></label>
+      </div>
+      <h3>In deze browser</h3>
+      <ul id="proj-list" class="proj-list"></ul>
+      <p class="hint">Projecten, video's en afbeeldingen worden in deze browser bewaard. Een .json-download bevat de mapping, de kalibratie en een eigen 3D-model, maar geen video's of afbeeldingen.</p>
+    </div>
+  </dialog>
 
   <noscript><p style="color:#fff;padding:2em">Deze app heeft JavaScript nodig.</p></noscript>
   <!-- BUILD:OPENCV -->

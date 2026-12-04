@@ -8,7 +8,7 @@
     "start": "node scripts/serve.mjs",
     "test": "node --import ./tests/helpers/register-three.mjs --test tests/*.test.mjs",
     "test:blender": "node tests/blender/run-blender-check.mjs",
-    "test:e2e": "node tests/e2e/app.e2e.mjs && node tests/e2e/mapper.e2e.mjs",
+    "test:e2e": "node tests/e2e/app.e2e.mjs && node tests/e2e/mapper.e2e.mjs && node tests/e2e/tutorial.e2e.mjs",
     "build": "node scripts/build-standalone.mjs"
   },
   "devDependencies": {

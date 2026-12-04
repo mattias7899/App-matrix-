@@ -12,6 +12,7 @@
  *   data-m-grid="cols|rows"    grid density                   data-m-crop="x|y|w|h"  (percent)
  *   data-m-disp="<key>"        display option                 data-m-select="surface"  surface picker
  *   data-m-out="<key>"         value read-out next to a slider
+ *   data-m-when="color|content|mask"  only shown for a plain colour / a picture surface / a mask
  *
  * As in panel.js, bind() only calls actions and render() only reflects state, touching the DOM
  * only where something changed.
@@ -44,6 +45,7 @@ export function sourceValue(s) {
 }
 
 export function sourceLabel(s, doc) {
+  if (s.mask) return 'masker (zwart)';
   if (s.source === 'media') {
     const m = doc.media.find((x) => x.id === s.mediaId);
     return m ? `${m.kind === 'video' ? '▶' : '▣'} ${m.name}` : 'media ontbreekt';
@@ -91,6 +93,7 @@ export class MapperPanel {
     const ACTIONS = {
       addQuad: () => m.addQuad(),
       addGrid: () => m.addGrid(3, 3),
+      addMask: () => m.addMask(),
       duplicate: () => m.duplicate(),
       bringForward: () => m.bringForward(),
       sendBackward: () => m.sendBackward(),
@@ -299,7 +302,7 @@ export class MapperPanel {
       const r = this.rows.get(s.id);
       if (!r) return;
       const warp = warpOf(s);
-      const cls = `surface${s.id === ui.selectedId ? ' selected' : ''}${s.visible ? '' : ' is-hidden'}${s.locked ? ' is-locked' : ''}${warp.convex ? '' : ' warn'}`;
+      const cls = `surface${s.id === ui.selectedId ? ' selected' : ''}${s.visible ? '' : ' is-hidden'}${s.locked ? ' is-locked' : ''}${s.mask ? ' is-mask' : ''}${warp.convex ? '' : ' warn'}`;
       if (r.li.className !== cls) r.li.className = cls;
       setText(r.badge, String(i + 1));
       setText(r.nm, s.name);
@@ -331,6 +334,8 @@ export class MapperPanel {
     }
     // the visible / locked toggles stay usable on a locked surface
     for (const el of this.all('[data-m-prop="visible"], [data-m-prop="locked"]')) el.disabled = !s;
+    // uploading without a selection makes a new quad; a mask is always black (no picture)
+    for (const el of this.all('input[type="file"][data-m-file="add"]')) el.disabled = !!(s && s.mask);
     if (!s) return;
 
     setValue($('m-name'), s.name);
@@ -348,8 +353,12 @@ export class MapperPanel {
     setHtml($('m-surface-info'), `${esc(surfaceKind(s))} · ${s.points.length} punten · ${warp.mode === 'perspective' ? 'perspectief' : 'vlak (zonder perspectief)'}<br>${where}${warn}${lock}`);
 
     this.renderSourceSelects(doc, s);
-    const isColor = s.source === 'color';
-    for (const el of this.all('[data-m-when="color"]')) el.hidden = !isColor;
+    const mask = !!s.mask;
+    const when = { color: s.source === 'color' && !mask, content: !mask, mask };
+    for (const el of this.all('[data-m-when]')) el.hidden = !when[el.dataset.mWhen];
+    // a mask is always black: no picture to choose
+    for (const el of this.all('select[data-m-source]')) el.disabled = mask;
+    for (const el of this.all('[data-m-prop="mask"]')) setChecked(el, mask);
 
     for (const el of this.all('[data-m-prop="opacity"]')) setValue(el, s.opacity);
     for (const el of this.all('[data-m-prop="feather"]')) setValue(el, s.feather);

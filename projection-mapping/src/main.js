@@ -15,10 +15,14 @@
  *   panels; while a video plays (or an animated test pattern is shown) the 2D picture is
  *   redrawn every frame, the rest only when something changed.
  *
+ * Around both tools: named projects (ui/projectsUi.js, everything is saved into the current
+ * project), a step-by-step tutorial with welcome and help windows (ui/helpUi.js, help/) and the
+ * alignment aids: focus chart, blackout, test pattern everywhere, solo (ui/aidsUi.js).
+ *
  * Module map:  calibration/ = maths (OpenCV bridge, solver)   render/ = Three.js views + overlays
  *              mapper/ = 2D surfaces, homography, warp, media  ui/ = panels, input, beamer mode
- *              export/ = Blender script generator              storage/ = save / load
- *              model/ = box + OBJ/GLB models
+ *              export/ = Blender script generator              storage/ = save / load, projects
+ *              model/ = box + OBJ/GLB models                   help/ = tutorial steps, help texts
  */
 
 import { createStore } from './core/store.js';
@@ -37,6 +41,7 @@ import {
 import { collectGarbage } from './storage/mediaStore.js';
 import { createDefaultMapperDoc, rescaleMapperDoc, surfaceKind } from './mapper/surfaces.js';
 import { warpOf } from './mapper/warp.js';
+import { viewDoc, aidsSummary } from './mapper/aids.js';
 import { MediaLibrary } from './mapper/mediaLibrary.js';
 import { MapperRenderer } from './render/mapperRenderer.js';
 import { MapperOverlay } from './render/mapperOverlay.js';
@@ -59,6 +64,9 @@ import { BeamerMode } from './ui/beamerMode.js';
 import { Panel } from './ui/panel.js';
 import { FloatingPanel } from './ui/floatingPanel.js';
 import { initToasts, toast } from './ui/toast.js';
+import { AidsUi } from './ui/aidsUi.js';
+import { ProjectsUi } from './ui/projectsUi.js';
+import { HelpUi } from './ui/helpUi.js';
 
 const $ = (id) => document.getElementById(id);
 const AUTOSAVE_DELAY_MS = 400;
@@ -108,6 +116,9 @@ function boot() {
   const floating = new FloatingPanel({ store, actions, beamer });
   const exporter = createMapperExport({ mstore, renderer: mapperRenderer, media, toast });
   const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer, exporter });
+  const aids = new AidsUi({ store, mstore, app, mapper, canvas: $('aid') });
+  const projects = new ProjectsUi({ store, mstore, app, runtime, renderer, mapperRenderer, toast, requestFrame });
+  project.getName = () => projects.info().name; // project files are named after the project
 
   /** Anchor id → [u, v, depth] with the current camera (cached per document version). */
   let projCache = { doc: null, map: new Map() };
@@ -120,6 +131,8 @@ function boot() {
     return projCache.map;
   };
 
+  const help = new HelpUi({ store, mstore, app, mapper, actions, beamer, exporter, projects, getProjected, requestFrame, toast });
+
   // Mouse and keyboard: each handler only acts in its own mode.
   new Interaction({
     surface: $('overlay'),
@@ -129,6 +142,7 @@ function boot() {
     renderer,
     runtime,
     toggleBeamer: () => beamer.toggle(),
+    toggleBlackout: () => app.toggleBlackout(),
   });
   new MapperInteraction({
     surface: $('overlay'),
@@ -137,6 +151,7 @@ function boot() {
     actions: mapper,
     toggleUi: () => app.toggleUi(),
     toggleBeamer: () => beamer.toggle(),
+    toggleBlackout: () => app.toggleBlackout(),
   });
 
   /* ------------------------------------------------------------------ layout */
@@ -177,6 +192,7 @@ function boot() {
     frame.style.height = `${cssH}px`;
     renderer.setSize(devW, devH, devW / W);
     mapperRenderer.setSize(devW, devH);
+    aids.setSize(devW, devH);
     overlay.setSize(cssW, cssH, dpr);
     mapperOverlay.dpr = dpr;
   }
@@ -213,7 +229,8 @@ function boot() {
     }
 
     if (is2d) {
-      if (full) mapperRenderer.sync(mstore.doc);
+      // T / S change what is projected, not the mapping (mapper/aids.js)
+      if (full) mapperRenderer.sync(viewDoc(mstore.doc, mstore.ui));
       mapperRenderer.render(time);
       if (full) mapperOverlay.draw({ doc: mstore.doc, mui: mstore.ui, ui: u, hud: mapperHudLines(mstore.doc, mstore.ui, u, media) });
       // moving pictures: keep drawing every frame (only the WebGL view, not the panels)
@@ -233,6 +250,9 @@ function boot() {
       panel.render(store);
       floating.render(store);
       mapperPanel.render();
+      aids.render();
+      projects.render();
+      help.render();
     }
   }
 
@@ -372,20 +392,25 @@ function boot() {
   media.sync(mstore.doc.media);
   // Files that no stored mapping refers to any more are removed from IndexedDB (after a grace
   // period, so a file of a mapping that is still in another tab's undo history survives).
-  collectGarbage(new Set([...storedMediaIds(), ...mstore.doc.media.map((m) => m.id)])).catch(() => {});
+  collectGarbage(new Set([...storedMediaIds(), ...projects.mediaIds(), ...mstore.doc.media.map((m) => m.id)])).catch(() => {});
 
   /* ------------------------------------------------------------------ start */
   const when = (iso) => new Date(iso).toLocaleString('nl-NL');
-  if (store.ui.mode === '2d') {
+  // the welcome window and the tutorial explain all this themselves
+  const tips = help.showStartTips();
+  const named = projects.info().named ? ` “${projects.info().name}”` : '';
+  if (!tips) {
+    /* no start tips */
+  } else if (store.ui.mode === '2d') {
     if (restoredMap) {
-      toast(`Vorige 2D-mapping hersteld (${when(restoredMap.savedAt)}).`, {
+      toast(`Vorige 2D-mapping${named} hersteld (${when(restoredMap.savedAt)}).`, {
         action: { label: 'Nieuw beginnen', onClick: () => mapper.reset() },
       });
     } else {
       toast('2D Video Mapper: sleep de hoeken van het vlak naar je object, voeg vlakken toe met “Add Quad” / “Add 3x3 Grid” en upload een video of afbeelding. F = Beamer Mode, H = alles verbergen.', { timeout: 10000 });
     }
   } else if (restored) {
-    toast(`Vorige sessie hersteld (${when(restored.savedAt)}).`, {
+    toast(`Vorige sessie${named} hersteld (${when(restored.savedAt)}).`, {
       action: {
         label: 'Nieuw beginnen',
         onClick: () => {
@@ -401,6 +426,7 @@ function boot() {
   window.addEventListener('unhandledrejection', (e) => toast(`Fout: ${e.reason && e.reason.message ? e.reason.message : e.reason}`, { kind: 'error', timeout: 8000 }));
 
   requestFrame();
+  help.maybeWelcome();
   // Small debugging / automation hook (used by the end-to-end test).
   window.pmc = {
     version: APP_VERSION,
@@ -411,6 +437,9 @@ function boot() {
     renderer,
     beamer,
     app,
+    aids,
+    help,
+    projects,
     mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer, exporter },
   };
 }
@@ -431,6 +460,9 @@ function mapperHudLines(doc, mui, ui, media) {
   const bad = doc.surfaces.filter((x) => x.visible && !warpOf(x).convex);
   if (bad.length) lines.push(`⚠ ${bad.map((x) => x.name).join(', ')}: hoeken niet convex — geen perspectief`);
   if (mui.busy) lines.push(mui.busy);
+  const aids = aidsSummary(doc, mui);
+  if (aids) lines.push(`${aids} — wat geprojecteerd wordt, niet de mapping`);
+  if (ui.blackout) lines.push('■ Blackout: beeld zwart — B = terug');
   lines.push(`${W} × ${H} px${ui.beamer ? ' · H = alles verbergen' : ' · F = Beamer Mode · H = interface en hendels verbergen'}`);
   return lines;
 }
@@ -456,6 +488,7 @@ function hudLines(doc, ui) {
   } else {
     lines.push(`${active}/${visible} ankers geplaatst`);
   }
+  if (ui.blackout) lines.push('■ Blackout: beeld zwart — B = terug');
   lines.push(`${W} × ${H} px${ui.beamer ? ' · H = alles verbergen' : ' · F = Beamer Mode · H = interface en ankers verbergen'}`);
   return lines;
 }

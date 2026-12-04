@@ -28,6 +28,7 @@ export const SHORTCUTS = [
   ['V', 'Camera vrij bewegen (grove uitlijning)'],
   ['P', 'Ankers kiezen op eigen model'],
   ['R', 'Kalibratie nu berekenen'],
+  ['B', 'Blackout: hele beeld zwart aan/uit'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Ongedaan maken / opnieuw'],
   ['Ctrl+S', 'Kalibratie opslaan (localStorage)'],
   ['Esc', 'Selectie / modus opheffen'],
@@ -45,6 +46,7 @@ export class Interaction {
    * @param {import('../render/sceneRenderer.js').SceneRenderer} deps.renderer
    * @param {import('../model/modelRuntime.js').ModelRuntime} deps.runtime
    * @param {() => void} deps.toggleBeamer
+   * @param {() => void} [deps.toggleBlackout]
    */
   constructor(deps) {
     Object.assign(this, deps);
@@ -323,6 +325,9 @@ export class Interaction {
         return;
       case 'r':
         this.actions.solveNow();
+        return;
+      case 'b':
+        if (this.toggleBlackout) this.toggleBlackout();
         return;
       default:
         if (/^[1-9]$/.test(key)) this.actions.selectByLabel(key);

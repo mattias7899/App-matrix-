@@ -8,10 +8,13 @@
  *   selectedId     surface id | null
  *   selectedPoint  point index | null   (null = the whole surface: arrow keys move all points)
  *   hoverSurfaceId, hoverPoint, dragging, snapTarget, busy, savedAt, playing
+ *   testAll, solo  alignment aids (T / S, see mapper/aids.js): change what is projected only
  */
 
 import {
   makeSurface,
+  makeMask,
+  setMask,
   duplicateSurface,
   moveLayer,
   removeSurface,
@@ -37,6 +40,8 @@ export function createMapperUi() {
     busy: null, // text while a media file is being loaded
     savedAt: null,
     playing: true,
+    testAll: false, // T: the alignment grid on every surface
+    solo: false, // S: only the selected surface is projected
   };
 }
 
@@ -133,6 +138,17 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
     },
     addGrid(cols = 3, rows = 3) {
       return add(cols, rows);
+    },
+    /** A black mask on top of everything (M). */
+    addMask() {
+      let id = null;
+      mstore.updateDoc((d) => {
+        const s = makeMask(d);
+        d.surfaces.push(s);
+        id = s.id;
+      });
+      mstore.updateUi({ selectedId: id, selectedPoint: null });
+      return id;
     },
     duplicate() {
       const s = selected();
@@ -263,7 +279,16 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
         else if (k === 'color' && /^#[0-9a-f]{6}$/i.test(v)) clean.color = v.toLowerCase();
         else if (k === 'visible' || k === 'locked') clean[k] = !!v;
       }
+      if ('mask' in patch && !!patch.mask !== !!s.mask) {
+        update(s.id, (x, d) => {
+          setMask(x, !!patch.mask);
+          pruneMedia(d);
+        });
+        return;
+      }
+      if (s.mask) delete clean.color; // a mask stays black
       if (Object.values(clean).some((v) => typeof v === 'number' && !Number.isFinite(v))) return;
+      if (!Object.keys(clean).length) return;
       update(s.id, (x) => Object.assign(x, clean), { history: `prop:${s.id}:${Object.keys(clean).join(',')}` });
     },
     /**
@@ -271,7 +296,7 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
      */
     setSource(value) {
       const s = selected();
-      if (!s || !value) return;
+      if (!s || !value || s.mask) return;
       const [kind, arg] = value.split(':');
       update(s.id, (x, d) => {
         if (kind === 'pattern') {
@@ -316,7 +341,8 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
       mstore.updateUi({ busy: `“${file.name}” laden…` });
       try {
         const meta = await media.addFile(file);
-        const id = selected() ? mstore.ui.selectedId : add(2, 2);
+        const sel = selected();
+        const id = sel && !sel.mask ? sel.id : add(2, 2);
         mstore.updateDoc((d) => {
           d.media.push(meta);
           const s = findSurface(d, id);
@@ -378,6 +404,18 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
     },
     restartVideos() {
       media.restartAll();
+    },
+
+    /* -------------------------------------------------------------- alignment aids (not saved) */
+    toggleTestAll(force) {
+      const on = typeof force === 'boolean' ? force : !mstore.ui.testAll;
+      if (on !== mstore.ui.testAll) mstore.updateUi({ testAll: on });
+    },
+    toggleSolo(force) {
+      const on = typeof force === 'boolean' ? force : !mstore.ui.solo;
+      if (on === mstore.ui.solo) return;
+      mstore.updateUi({ solo: on });
+      if (on && !selected()) toast('Solo: selecteer het vlak dat je alleen wilt zien.', { kind: 'warn' });
     },
 
     /* -------------------------------------------------------------- display */

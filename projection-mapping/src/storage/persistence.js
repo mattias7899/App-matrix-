@@ -19,6 +19,7 @@ const SAVED_KEY = 'pmc.saved.v1';
 const MAPPER_AUTOSAVE_KEY = 'pmc.mapper.autosave.v1';
 const MAPPER_SAVED_KEY = 'pmc.mapper.saved.v1';
 const MODE_KEY = 'pmc.mode.v1';
+const HELP_KEY = 'pmc.help.v1';
 
 function storage() {
   try {
@@ -154,6 +155,22 @@ export function writeMode(mode) {
   }
 }
 
+/* ------------------------------------------------------------------ help & tutorial */
+
+/** Stored help state (raw — validated by help/tutorial.js normalizeHelp). */
+export function readHelp() {
+  return readKey(HELP_KEY);
+}
+
+export function writeHelp(help) {
+  try {
+    writeKey(HELP_KEY, help);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /* ------------------------------------------------------------------ JSON files */
 
 /**
@@ -162,9 +179,11 @@ export function writeMode(mode) {
  * @param {object} doc
  * @param {{name:string, data:ArrayBuffer}|null} modelFile
  * @param {object|null} [mapper]  2D mapper document
+ * @param {{name?:string}} [project]  project name (used when the file is imported as a project)
  */
-export function serializeCalibration(doc, modelFile = null, mapper = null) {
+export function serializeCalibration(doc, modelFile = null, mapper = null, project = null) {
   const out = { exportedAt: new Date().toISOString(), appVersion: APP_VERSION, doc };
+  if (project && project.name) out.project = { name: String(project.name).slice(0, 60) };
   if (mapper) out.mapper = mapper;
   if (modelFile && modelFile.data && modelFile.data.byteLength <= 25 * 1024 * 1024) {
     out.modelFile = { name: modelFile.name, base64: arrayBufferToBase64(modelFile.data) };
@@ -174,7 +193,7 @@ export function serializeCalibration(doc, modelFile = null, mapper = null) {
 
 /**
  * Parses a project / calibration JSON file (also the older 3D-only files).
- * @returns {{doc:object|null, modelFile:{name, data}|null, mapper:object|null}}
+ * @returns {{doc:object|null, modelFile:{name, data}|null, mapper:object|null, name:string|null}}
  */
 export function parseCalibrationJson(text) {
   let data;
@@ -191,7 +210,8 @@ export function parseCalibrationJson(text) {
     data.modelFile && typeof data.modelFile.base64 === 'string'
       ? { name: String(data.modelFile.name || 'model'), data: base64ToArrayBuffer(data.modelFile.base64) }
       : null;
-  return { doc, modelFile, mapper };
+  const name = data.project && typeof data.project.name === 'string' && data.project.name.trim() ? data.project.name.trim().slice(0, 60) : null;
+  return { doc, modelFile, mapper, name };
 }
 
 /** Starts a browser download of a text file. */

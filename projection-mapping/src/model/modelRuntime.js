@@ -8,7 +8,7 @@
 
 import { boxMesh, boxBounds } from './boxModel.js';
 import { parseModelFile, processModel } from './modelLoader.js';
-import { storeModelFile, loadModelFile } from './modelStore.js';
+import { storeModelFile, loadModelFile, clearModelFile } from './modelStore.js';
 
 export class ModelRuntime {
   constructor() {
@@ -77,6 +77,19 @@ export class ModelRuntime {
     this.cache.clear();
     this.currentKey = null;
     return true;
+  }
+
+  /**
+   * Forgets the uploaded model (opening a project without one, or whose model is not in this
+   * browser): a custom model then has no mesh instead of another project's object.
+   */
+  clear() {
+    this.raw = null;
+    this.file = null;
+    this.fileKey = null;
+    this.cache.clear();
+    this.currentKey = null;
+    clearModelFile().catch(() => {});
   }
 
   get hasCustom() {

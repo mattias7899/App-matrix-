@@ -234,6 +234,19 @@ export class SceneRenderer {
     if (this.contextLost) return;
     this.renderer.render(this.scene, this.camera);
   }
+
+  /**
+   * Renders now and copies the picture into a new 2D canvas of the given size (in the same task,
+   * while the WebGL drawing buffer still holds it) — for project thumbnails.
+   */
+  snapshot(width, height) {
+    this.renderNow();
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    c.getContext('2d').drawImage(this.canvas, 0, 0, width, height);
+    return c;
+  }
 }
 
 function faceNormal(vertices, face) {

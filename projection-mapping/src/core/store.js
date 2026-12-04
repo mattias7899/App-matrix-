@@ -62,11 +62,21 @@ export function createStore({ doc, ui }) {
       emit({ doc: true, ui: false, reason });
     },
 
-    /** Replaces the whole document (load / import). Undoable. */
-    replaceDoc(doc, { reason = 'replace' } = {}) {
-      pushHistory();
+    /**
+     * Replaces the whole document (load / import). Undoable, unless history is false (opening
+     * another project: its undo history must not lead back into the previous project).
+     */
+    replaceDoc(doc, { reason = 'replace', history = true } = {}) {
+      if (history) pushHistory();
       state = { ...state, doc: clone(doc) };
       emit({ doc: true, ui: false, reason });
+    },
+
+    /** Forgets the undo / redo history (after opening another project). */
+    resetHistory() {
+      undoStack.length = 0;
+      redoStack.length = 0;
+      lastCoalesce = { key: null, time: 0 };
     },
 
     /** Saves the current doc as an undo step (e.g. at the start of a drag). */

@@ -7,6 +7,7 @@ import { boxAnchors, activeAnchors, clampUv, snapToPixelCenter, nextLabel } from
 import { defaultCamera, projectPoints, rescaleCamera } from '../calibration/pinhole.js';
 import { suggestCornerVertices } from '../model/modelLoader.js';
 import { generateBlenderScript, blenderScriptFileName } from '../export/blenderExport.js';
+import { fileNameOf } from '../storage/projects.js';
 import {
   saveCalibration,
   loadCalibration,
@@ -419,9 +420,10 @@ export function createActions({ store, runtime, service, toast, project = null }
     /** Project file: the 3D calibration and the 2D mapping together. */
     downloadJson() {
       const mapper = project ? project.getMapperDoc() : null;
-      const json = serializeCalibration(store.doc, store.doc.model.kind === 'custom' ? runtime.file : null, mapper);
+      const name = project && project.getName ? project.getName() : null;
+      const json = serializeCalibration(store.doc, store.doc.model.kind === 'custom' ? runtime.file : null, mapper, name ? { name } : null);
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      downloadText(`projection-mapping_${stamp}.json`, json);
+      downloadText(name ? fileNameOf(`${name} ${stamp}`) : `projection-mapping_${stamp}.json`, json);
     },
     async importJson(file) {
       try {

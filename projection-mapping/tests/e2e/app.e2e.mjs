@@ -30,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startServer } from '../../scripts/serve.mjs';
+import { skipWelcome } from './skipWelcome.mjs';
 import { lookAtOpenCV, matrixToRodrigues } from '../../src/calibration/rotation.js';
 import { mat3 } from '../../src/calibration/linalg.js';
 import { projectPoints, cameraCenter } from '../../src/calibration/pinhole.js';
@@ -165,6 +166,7 @@ function findBlenderRunners() {
 const { server, url } = await startServer({ port: 0 });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: DSF, acceptDownloads: true });
+await skipWelcome(context);
 const page = await context.newPage();
 const consoleErrors = [];
 page.on('console', (m) => {
@@ -434,6 +436,7 @@ try {
     const dist = path.join(here, '../../dist/projection-mapping-calibrator.html');
     if (!fs.existsSync(dist)) return 'skipped — run `npm run build` first';
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
+    await skipWelcome(ctx);
     await ctx.route(/^https?:/, (route) => route.abort()); // no network at all
     const sp = await ctx.newPage();
     const errors = [];

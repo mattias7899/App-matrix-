@@ -47,8 +47,9 @@ export const DEFAULT_EXPORT = Object.freeze({
 
 export const DEFAULT_BOX = Object.freeze({ width: 60, height: 40, depth: 40 }); // cm
 
-export function createDefaultDoc() {
-  const projector = { width: 1920, height: 1080 };
+/** @param {{width:number, height:number}} [beamer]  beamer resolution (default Full HD) */
+export function createDefaultDoc(beamer = { width: 1920, height: 1080 }) {
+  const projector = { width: beamer.width, height: beamer.height };
   const box = { ...DEFAULT_BOX };
   return {
     schema: DOC_SCHEMA,
@@ -78,6 +79,8 @@ export function createDefaultUi() {
     solveStatus: null, // { kind: 'info'|'warn'|'error', text }
     modelBusy: false,
     savedAt: null, // time stamp of the explicit save slot ("Sla kalibratie op")
+    blackout: false, // B: the whole picture black (both modes, see ui/aidsUi.js)
+    focusChart: false, // full-frame focus / alignment chart (both modes)
   };
 }
 

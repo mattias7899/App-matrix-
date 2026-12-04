@@ -24,9 +24,13 @@ export const SHORTCUTS_2D = [
   ['PageDown / PageUp', 'Volgend / vorig vlak'],
   ['Esc', 'Puntselectie opheffen (heel vlak), nogmaals: deselecteren'],
   ['N / G', 'Nieuwe quad / nieuw 3×3-raster'],
+  ['M', 'Nieuw masker (zwart vlak bovenop)'],
   ['Ctrl+D', 'Vlak dupliceren'],
   ['Delete / Backspace', 'Vlak verwijderen'],
   ['Spatie', "Alle video's afspelen / pauzeren"],
+  ['T', 'Testbeeld op alle vlakken aan/uit'],
+  ['S', 'Solo: alleen het geselecteerde vlak projecteren'],
+  ['B', 'Blackout: hele beeld zwart aan/uit'],
   ['H', 'Interface en hendels verbergen / tonen'],
   ['F', 'Fullscreen (Beamer Mode) aan/uit'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Ongedaan maken / opnieuw'],
@@ -45,6 +49,7 @@ export class MapperInteraction {
    * @param {ReturnType<import('./mapperActions.js').createMapperActions>} deps.actions
    * @param {() => void} deps.toggleUi
    * @param {() => void} deps.toggleBeamer
+   * @param {() => void} [deps.toggleBlackout]
    */
   constructor(deps) {
     Object.assign(this, deps);
@@ -286,6 +291,18 @@ export class MapperInteraction {
         return;
       case 'g':
         a.addGrid(3, 3);
+        return;
+      case 'm':
+        a.addMask();
+        return;
+      case 't':
+        a.toggleTestAll();
+        return;
+      case 's':
+        a.toggleSolo();
+        return;
+      case 'b':
+        if (this.toggleBlackout) this.toggleBlackout();
         return;
       default:
         if (/^[1-9]$/.test(key)) a.selectPointByNumber(Number(key));

@@ -38,6 +38,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startServer } from '../../scripts/serve.mjs';
+import { skipWelcome } from './skipWelcome.mjs';
 import { squareToQuad, apply, invert3 } from '../../src/mapper/homography.js';
 import { warpOf, outlinePolygon, gridLines, pointInPolygon } from '../../src/mapper/warp.js';
 import { templateColor } from '../../src/mapper/templateImage.js';
@@ -395,6 +396,7 @@ function checkTemplateInk(img, layout, { transparent }) {
 const { server, url } = await startServer({ port: 0 });
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: DSF, acceptDownloads: true });
+await skipWelcome(context);
 const page = await context.newPage();
 const consoleErrors = [];
 page.on('console', (m) => {
@@ -991,37 +993,46 @@ try {
   await step('standalone build works offline from file:// (2D)', async () => {
     const dist = path.join(here, '../../dist/projection-mapping-calibrator.html');
     if (!fs.existsSync(dist)) return 'skipped — run `npm run build` first';
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
-    await ctx.route(/^https?:/, (route) => route.abort()); // no network at all
-    const sp = await ctx.newPage();
-    const errors = [];
-    sp.on('pageerror', (e) => errors.push(e.message));
-    sp.on('console', (m) => {
-      if (m.type() === 'error' && !/GL Driver|favicon/.test(m.text())) errors.push(m.text());
-    });
-    await sp.goto(`file://${dist}`);
-    await sp.waitForFunction(() => window.pmc && window.pmc.mapper, null, { timeout: 60000 });
-    assert.equal(await sp.evaluate(() => window.pmc.store.ui.mode), '2d');
-    await sp.setInputFiles('#m-media-file', { name: 'kwadranten.png', mimeType: 'image/png', buffer: quadrantPng(256) });
-    await waitMedia(sp, 1);
-    const s = (await mstate(sp)).doc.surfaces[0];
-    const Hs = squareToQuad(s.points[0], s.points[1], s.points[3], s.points[2]);
-    const inner = [[0.25, 0.25, 'tl'], [0.75, 0.25, 'tr'], [0.25, 0.75, 'bl'], [0.75, 0.75, 'br']];
-    const spots = inner.map(([u, v]) => apply(Hs, u, v));
-    assert.deepEqual(await quadrants(sp, spots), inner.map((x) => x[2]));
-    await sp.waitForTimeout(700);
-    await sp.reload();
-    await sp.waitForFunction(() => window.pmc && window.pmc.mapper, null, { timeout: 60000 });
-    await waitMedia(sp, 1);
-    assert.deepEqual(await quadrants(sp, spots), inner.map((x) => x[2]), 'image restored from IndexedDB on file://');
-    // the export works offline as well
-    const ae = await downloadFrom(sp, '#m-export-ae');
-    const files = unpackZip(ae.bytes, ae.name.replace(/\.zip$/, ''));
-    assert.ok(files.get('bestanden/kwadranten.png').equals(uploads.get('kwadranten.png')), 'the image in the offline export');
-    assert.deepEqual(decodePng(files.get(REFERENCE_FILE)).at(Math.floor(spots[0][0]), Math.floor(spots[0][1])).slice(0, 3), [255, 0, 0]);
-    assert.deepEqual(errors, []);
-    await ctx.close();
-    return `image mapped offline and restored from IndexedDB after a reload; After Effects export offline (${files.size} files)`;
+    // Without --allow-file-access-from-files this Chromium now and then gives a file:// page that
+    // reloads a fresh, empty localStorage (also with older versions of the app): a quirk of the
+    // automated browser, not of the app. With the flag every file:// page shares one origin.
+    const fileBrowser = await chromium.launch({ args: ['--allow-file-access-from-files'] });
+    try {
+      const ctx = await fileBrowser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
+      await skipWelcome(ctx);
+      await ctx.route(/^https?:/, (route) => route.abort()); // no network at all
+      const sp = await ctx.newPage();
+      const errors = [];
+      sp.on('pageerror', (e) => errors.push(e.message));
+      sp.on('console', (m) => {
+        if (m.type() === 'error' && !/GL Driver|favicon/.test(m.text())) errors.push(m.text());
+      });
+      await sp.goto(`file://${dist}`);
+      await sp.waitForFunction(() => window.pmc && window.pmc.mapper, null, { timeout: 60000 });
+      assert.equal(await sp.evaluate(() => window.pmc.store.ui.mode), '2d');
+      await sp.setInputFiles('#m-media-file', { name: 'kwadranten.png', mimeType: 'image/png', buffer: quadrantPng(256) });
+      await waitMedia(sp, 1);
+      const s = (await mstate(sp)).doc.surfaces[0];
+      const Hs = squareToQuad(s.points[0], s.points[1], s.points[3], s.points[2]);
+      const inner = [[0.25, 0.25, 'tl'], [0.75, 0.25, 'tr'], [0.25, 0.75, 'bl'], [0.75, 0.75, 'br']];
+      const spots = inner.map(([u, v]) => apply(Hs, u, v));
+      assert.deepEqual(await quadrants(sp, spots), inner.map((x) => x[2]));
+      await sp.waitForTimeout(700);
+      await sp.reload();
+      await sp.waitForFunction(() => window.pmc && window.pmc.mapper, null, { timeout: 60000 });
+      await waitMedia(sp, 1);
+      assert.deepEqual(await quadrants(sp, spots), inner.map((x) => x[2]), 'image restored from IndexedDB on file://');
+      // the export works offline as well
+      const ae = await downloadFrom(sp, '#m-export-ae');
+      const files = unpackZip(ae.bytes, ae.name.replace(/\.zip$/, ''));
+      assert.ok(files.get('bestanden/kwadranten.png').equals(uploads.get('kwadranten.png')), 'the image in the offline export');
+      assert.deepEqual(decodePng(files.get(REFERENCE_FILE)).at(Math.floor(spots[0][0]), Math.floor(spots[0][1])).slice(0, 3), [255, 0, 0]);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+      return `image mapped offline and restored from IndexedDB after a reload; After Effects export offline (${files.size} files)`;
+    } finally {
+      await fileBrowser.close();
+    }
   });
 
   await step('no errors in the browser console', async () => {

@@ -18,7 +18,13 @@ Beide modi delen:
 - sneltoets **H**, die alle interface en controlepunten verbergt.
 
 Elke modus heeft zijn eigen gegevens, met een eigen geschiedenis voor ongedaan maken.
-De app bewaart beide automatisch, en ze gaan samen mee in het project-JSON-bestand.
+Samen vormen ze een **project**: de app bewaart het automatisch, en beide gaan mee in het project-JSON-bestand.
+
+Voor wie voor het eerst mapt, en voor op locatie:
+- een **tutorial** die je stap voor stap begeleidt. Hij ziet wat je in de app doet en gaat dan vanzelf verder; je zet hem aan en uit met 🎓;
+- een **hulpvenster** (**?**) met de werkwijze, alle sneltoetsen en oplossingen voor veelvoorkomende problemen;
+- **hulpmiddelen bij het uitlijnen**: een scherpstelbeeld, blackout (**B**), testbeeld op alle vlakken (**T**), solo (**S**) en zwarte maskers (**M**);
+- **projecten** met een naam en een voorbeeldplaatje, die de app automatisch bewaart.
 
 ![2D Video Mapper: een schuin geprojecteerd vlak met echt perspectief en een 3×3-raster waarvan het middelste punt is versleept](docs/2d-raster.png)
 
@@ -43,10 +49,69 @@ Elke andere statische webserver werkt ook, bijvoorbeeld `python3 -m http.server 
 Deze variant werkt niet via `file://`, omdat browsers ES-modules daar blokkeren.
 OpenCV.js laadt eerst uit `vendor/`. Lukt dat niet, dan gebruikt de app een CDN.
 
-De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte modus.
+De eerste keer verschijnt een **welkomstvenster**: kies de 2D Video Mapper of de 3D Blender Calibrator, met of zonder tutorial (zie [Tutorial en hulp](#tutorial-en-hulp)).
+Daarna opent de app in het project en de modus waarin je gebleven was.
 
 > Gebruik bij voorkeur **Chrome of Edge**. Alleen die ondersteunen *Zoek schermen*: fullscreen direct op de beamer openen terwijl het venster nog op je laptop staat.
 > Firefox en Safari werken ook; daar sleep je het venster eerst zelf naar de beamer.
+
+---
+
+## Tutorial en hulp
+
+![Het welkomstvenster: kies de 2D Video Mapper of de 3D Blender Calibrator, met of zonder tutorial](docs/welkom.png)
+
+### De tutorial: stap voor stap
+
+Een kaartje in beeld vertelt per stap wat je moet doen: 14 stappen in de 2D-modus en 13 in de 3D-modus.
+
+- **Hij kijkt mee.** De app herkent wat je doet. Heb je bijvoorbeeld de vier hoeken versleept, dan staat er *✓ Gelukt!* en gaat het kaartje na een seconde vanzelf naar de volgende stap.
+  Een balk toont hoe ver je binnen een stap bent ("2 van 4 hoeken versleept"). Wat je al gedaan hebt, slaat hij over.
+- **Hij wijst aan.** Een gele, pulserende **ring** staat op de hendel of het anker dat je nu moet slepen.
+  De knoppen en velden die bij de stap horen, lichten op in het paneel.
+  Knoppen op het kaartje doen het werk voor je, zoals *Toon scherpstelbeeld*, *Beamer Mode*, *+ Quad* of *Testbeeld kiezen*.
+- **Hij loopt niet in de weg.** Bedekt het kaartje de hendel die je moet slepen, dan gaat het vanzelf naar een andere hoek van het beeld, en nooit over het zwevende paneel.
+  Je kunt het ook aan de titelbalk verslepen, klein maken met **–** (er blijft een knopje *🎓 Stap 5/14* over), of met **H** samen met de rest verbergen.
+- **Optionele stappen** (scherpstellen, meer vlakken, raster, maskers, export) sla je over met *Overslaan ▶*. Met *◀ Vorige* ga je terug.
+- In de 3D-modus wijst de ring het volgende anker aan. Kies je zelf een ander anker (Tab, 1…9 of de lijst), dan gaat de ring mee.
+
+**Aan en uit:** met **🎓 Tutorial: aan/uit** bovenaan het paneel, met 🎓 in het zwevende paneel in Beamer Mode, of met ✕ op het kaartje.
+Zet je hem weer aan, dan gaat hij verder waar je was; een tutorial die je had afgerond, begint opnieuw.
+Elke modus heeft zijn eigen tutorial en onthoudt zijn eigen voortgang.
+
+| | 2D Video Mapper (14 stappen) | 3D Blender Calibrator (13 stappen) |
+|---|---|---|
+| 1 | Welkom | Welkom |
+| 2 | Beamer aansluiten en de resolutie kiezen | Beamer aansluiten en de resolutie kiezen |
+| 3 | Scherpstellen en recht zetten *(optioneel)* | Het object beschrijven (doos of eigen model) |
+| 4 | Beamer Mode | Scherpstellen en recht zetten *(optioneel)* |
+| 5 | De 4 hoeken op je object slepen | Beamer Mode |
+| 6 | Pixel-precies met de pijltjestoetsen | 4 ankers naar de echte hoeken slepen |
+| 7 | Een video of afbeelding op het vlak | Minstens 6 ankers op meerdere zijden |
+| 8 | Meer vlakken en lagen *(optioneel)* | De nauwkeurigheid controleren (RMS) |
+| 9 | Gebogen vlakken: het raster *(optioneel)* | Fijn afstellen met de pijltjes *(optioneel)* |
+| 10 | Maskers *(optioneel)* | Het resultaat bekijken met H |
+| 11 | Het resultaat bekijken met H | Exporteren naar Blender |
+| 12 | Het project een naam geven | Het project een naam geven |
+| 13 | Een animatie op maat maken: de export *(optioneel)* | Klaar |
+| 14 | Klaar | |
+
+![De tutorial in Beamer Mode: de ring wijst de volgende hoek aan en het kaartje telt mee (1 van 4 hoeken versleept)](docs/tutorial-hoeken.png)
+
+![De 3D-tutorial: de ring staat op het volgende anker, op de plek waar de kalibratie het verwacht](docs/tutorial-3d-ankers.png)
+
+### Het hulpvenster (?)
+
+**?** (of **F1**, of *? Hulp* bovenaan) opent een venster met:
+- de stappen van de tutorial van deze modus, met ✓ bij wat al gedaan is. Klik op een stap en de tutorial gaat erheen;
+- de werkwijze in het kort;
+- alle sneltoetsen;
+- oplossingen voor de problemen waar mensen het vaakst tegenaan lopen, zoals een beamer die hetzelfde toont als de laptop, een wazig beeld of verdwenen hendels.
+
+Met *Uitleg in de panelen tonen* zet je de grijze toelichtingen in de panelen aan of uit: handig als je de weg kent.
+Zolang een venster open is, reageert de app niet op toetsen erachter. **Esc** sluit het venster.
+
+![Het hulpvenster: de stappen van de tutorial (✓ = gedaan), de werkwijze, de sneltoetsen en oplossingen voor problemen](docs/hulp.png)
 
 ---
 
@@ -67,6 +132,43 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 
 ---
 
+## Hulpmiddelen bij het uitlijnen
+
+| Hulpmiddel | Toets | Modus | Wat het doet |
+|---|---|---|---|
+| **◎ Scherpstelbeeld** | (knop) | beide | Een testbeeld over het hele beamerbeeld. Met de stralenpatronen en fijne lijnen stel je scherp, aan de cirkels en het raster zie je keystone en vervorming. Verder toont het de resolutie, en gekleurde, genummerde hoeken laten zien of het hele beeld op de muur valt. Zolang het zichtbaar is, kun je niets per ongeluk verschuiven; **Esc** sluit het. |
+| **■ Blackout** | **B** | beide | Het hele beeld wordt zwart, bijvoorbeeld tussen twee shows of als iemand in het licht moet staan. De hendels blijven zichtbaar tot je **H** drukt. |
+| **▦ Testbeeld overal** | **T** | 2D | Het uitlijnraster op elk vlak in plaats van de video of afbeelding. Zo zie je of alle vlakken goed op elkaar aansluiten. Alleen het geprojecteerde beeld verandert, niet de mapping. |
+| **◉ Solo** | **S** | 2D | Alleen het geselecteerde vlak wordt geprojecteerd, de rest is zwart. Handig bij vlakken die elkaar overlappen. |
+| **◼ ＋ Masker** | **M** | 2D | Een zwart vlak bovenop alle andere. Het houdt een deel van de projectie donker: een raam, een deur, een deel van het object, of licht dat ernaast valt. Je sleept de hoeken net als bij een quad. Met *Masker (zwart)* bij *3 Geselecteerd vlak* maak je van elk vlak een masker, ook van een raster. |
+
+De knoppen staan bij *1 Beamer* (scherpstelbeeld, blackout), bij *2 Vlakken* (masker), bij *5 Weergave* (testbeeld overal, solo) en in het zwevende paneel.
+
+![Het scherpstelbeeld over het hele beamerbeeld: stralenpatronen, fijne lijnen, cirkels, de resolutie en genummerde hoeken](docs/scherpstelbeeld.png)
+
+![Testbeeld overal (T): elk vlak toont het uitlijnraster, het masker blijft zwart; de mapping zelf verandert niet](docs/testbeeld-overal.png)
+
+---
+
+## Projecten
+
+Bovenaan het paneel staat de naam van het **project** waarin je werkt, met *✓ bewaard*. Klik op de naam voor het projectvenster.
+
+- **Alles wordt automatisch bewaard** in het huidige project, binnen een seconde na elke wijziging.
+  Een project bevat de 2D-mapping, de 3D-kalibratie, de modus waarin je het laatst werkte, een geüpload 3D-model en een **voorbeeldplaatje**.
+- **＋ Nieuw project** begint met een lege mapping voor dezelfde beamer. Geef het meteen een naam (typen en Enter).
+- **⧉ Opslaan als kopie** maakt een kopie en werkt daarin verder; het origineel blijft zoals het was.
+- Per project in de lijst kun je **openen**, een kopie maken (⧉), downloaden als .json (⬇) en verwijderen (🗑).
+- **⬇ Download .json** is een back-up, ook om het project naar een andere computer mee te nemen.
+  **⇪ Importeer .json als project** opent zo'n bestand als **nieuw** project; het huidige project blijft bewaard.
+- Ongedaan maken (Ctrl+Z) werkt binnen een project. Na het openen van een ander project begint de geschiedenis opnieuw, zodat je nooit per ongeluk iets uit het vorige project terughaalt.
+- Video's en afbeeldingen staan één keer in de browser en zijn van alle projecten samen. Ze zitten niet in het .json-bestand (zie *Bestand opnieuw koppelen…* bij de 2D-modus).
+- De projecten staan in deze browser (localStorage, 3D-modellen in IndexedDB). Een privévenster wist ze zodra je het sluit: maak dan eerst een download.
+
+![Het projectvenster: de naam van het huidige project, nieuw, kopie, download en import, en de projecten in deze browser met een voorbeeldplaatje](docs/projecten.png)
+
+---
+
 ## Modus 1: 2D Video Mapper & Warper
 
 ### Werkwijze
@@ -74,6 +176,7 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 1. **Vlakken toevoegen** (stap 2):
    - **Add Quad** (N) maakt een vlak met 4 hoekpunten.
    - **Add 3x3 Grid** (G) maakt een onderverdeeld raster voor gebogen of onregelmatige oppervlakken.
+   - **＋ Masker** (M) maakt een zwart vlak bovenop de rest, dat een deel van de projectie donker houdt (zie [Hulpmiddelen bij het uitlijnen](#hulpmiddelen-bij-het-uitlijnen)).
 
    Bovenaan de lijst staat de voorste laag; met **Bring Forward / Send Backward** wissel je de laagvolgorde.
    Verder kun je **dupliceren** (Ctrl+D), **verwijderen** (Delete), met 👁 verbergen en met 🔒 vergrendelen.
@@ -118,9 +221,10 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 
    **H** verbergt het paneel, alle hendels, randlijnen, namen en de statusregel. Alleen de beelden worden dan geprojecteerd.
    Met de muis bewerk je dan niets, want je zou blind slepen. De pijltjestoetsen werken nog wel.
-6. **Opslaan** (stap 6). De app bewaart elke wijziging automatisch.
+6. **Opslaan** (stap 6). De app bewaart elke wijziging automatisch in het huidige [project](#projecten).
    - **Sla mapping op** en **Laad mapping** gebruiken een eigen plek in de browser (localStorage), los van de 3D-kalibratie.
-   - **Download project .json** bevat de 2D-mapping én de 3D-kalibratie. **Importeer .json** zet beide terug.
+   - **Download project .json** bevat de 2D-mapping én de 3D-kalibratie. **Importeer .json** zet beide terug in het huidige project;
+     *⇪ Importeer .json als project* in het [projectvenster](#projecten) maakt er een nieuw project van.
 7. **Exporteren** (stap 7). Alles wordt in de browser gemaakt; er gaat niets naar internet.
    - **Sjabloon (.png)**: het beamerbeeld op ware grootte (bijv. 1920 × 1080 px).
      Per vlak zie je de omtrek, de naam, de **maat van de inhoud in pixels** en de hoeknummers 1–4
@@ -174,13 +278,17 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 | Tab / Shift+Tab | Volgend / vorig punt |
 | 1 … 9 | Punt kiezen op nummer |
 | PageDown / PageUp | Volgend / vorig vlak |
-| Esc | Puntselectie opheffen (heel vlak); nog een keer: niets geselecteerd |
-| N / G | Nieuwe quad / nieuw 3×3-raster |
+| Esc | Puntselectie opheffen (heel vlak); nog een keer: niets geselecteerd. Sluit ook het scherpstelbeeld of een venster |
+| N / G / M | Nieuwe quad / nieuw 3×3-raster / nieuw masker |
 | Ctrl+D | Vlak dupliceren |
 | Delete / Backspace | Vlak verwijderen |
 | Spatie | Alle video's afspelen / pauzeren |
+| T | Testbeeld op alle vlakken aan/uit |
+| S | Solo: alleen het geselecteerde vlak projecteren |
+| B | Blackout: het hele beeld zwart |
 | **H** | Interface en hendels verbergen / tonen |
 | **F** | Fullscreen (Beamer Mode) aan/uit |
+| ? / F1 | Hulpvenster: tutorial-stappen, sneltoetsen, problemen oplossen |
 | Ctrl+Z / Ctrl+Shift+Z | Ongedaan maken / opnieuw |
 | Ctrl+S | Mapping opslaan (localStorage) |
 
@@ -212,7 +320,7 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
    - Zet ter controle *Weergave ▸ Vlakken ▸ Wit — object verlichten* aan: het object moet dan precies tot aan de randen verlicht zijn.
 6. **Sla op** (stap 6):
    - **Sla kalibratie op (JSON)** bewaart de kalibratie in de browser (localStorage); **Laad kalibratie** haalt hem terug.
-   - Daarnaast bewaart de app elke wijziging automatisch, dus herladen is veilig.
+   - Daarnaast bewaart de app elke wijziging automatisch in het huidige [project](#projecten), dus herladen is veilig.
    - Met *Download .json* en *Importeer .json* neem je het project mee naar een andere computer.
      Het bestand bevat de kalibratie, een geüpload 3D-model en ook de 2D-mapping.
 7. **Exporteer naar Blender (.py)**. Open het script in Blender via *Scripting ▸ Open ▸ Run Script* (Alt+P), of start `blender --python projection_mapping_….py`.
@@ -244,12 +352,14 @@ Speel je dat beeld fullscreen af via de beamer, dan valt het precies op het obje
 | Shift + slepen | Fijn slepen (1/5 snelheid) |
 | **H** | Interface en ankers verbergen / tonen |
 | **F** | Fullscreen (Beamer Mode) aan/uit |
+| B | Blackout: het hele beeld zwart |
+| ? / F1 | Hulpvenster: tutorial-stappen, sneltoetsen, problemen oplossen |
 | V | Camera vrij bewegen (grove uitlijning: slepen = draaien, Shift/rechts-slepen = schuiven, scrollen = zoomen) |
 | P | Ankers kiezen op een eigen model |
 | R | Kalibratie nu berekenen |
 | Ctrl+Z / Ctrl+Shift+Z | Ongedaan maken / opnieuw |
 | Ctrl+S | Kalibratie opslaan (localStorage) |
-| Esc | Selectie of modus opheffen |
+| Esc | Selectie of modus opheffen; sluit ook het scherpstelbeeld of een venster |
 
 ![Beamer Mode in de 3D-modus: alleen lijnen op zwart, met het zwevende paneel (H verbergt het)](docs/beamer-mode.png)
 
@@ -295,6 +405,10 @@ Speel je dat beeld fullscreen af via de beamer, dan valt het precies op het obje
 | Melding "Dit scherm is … px" | De ingestelde beamer-resolutie klopt niet met het scherm. Klik op *Overnemen*. |
 | Hoge RMS-fout (3D) | Een anker staat op de verkeerde hoek (controleer de nummers), de maten kloppen niet, de keystone-correctie staat aan, of de resolutie is fout. |
 | Lijnen schuiven overal een paar pixels op | Zet overscan of "beeldformaat aanpassen" in de beamer uit, en gebruik de native resolutie. |
+| Geen hendels of ankers, of de muis doet niets | Waarschijnlijk is alles verborgen: druk **H**. Staat het scherpstelbeeld nog aan, sluit het dan met **Esc**. Een vergrendeld vlak (🔒) ontgrendel je in de lijst. |
+| Het beeld is helemaal zwart | Blackout staat aan (■): druk **B**. In de 2D-modus kan ook *Solo* (**S**) aanstaan. |
+| Het tutorial-kaartje zit in de weg | Sleep het aan de titelbalk, maak het klein met **–**, of zet de tutorial uit met 🎓. |
+| Een project is verdwenen | Projecten staan in de browser. In een privévenster, of na het wissen van de browsergegevens, zijn ze weg. Zet je back-up terug met *⇪ Importeer .json als project*. |
 
 ---
 
@@ -375,10 +489,14 @@ projection-mapping/
 ├── index.html, css/app.css        interface (donker; projectievlak puur zwart), tabs per modus
 ├── src/
 │   ├── main.js                    opstart: koppelt alle onderdelen, frame-loop, autosave
+│   ├── help/                      begeleiding
+│   │   ├── tutorial.js            de stappen van beide tutorials: tekst, controle, ring, knoppen; de toestand
+│   │   └── helpContent.js         teksten van het hulpvenster (werkwijze, problemen, sneltoetsen)
 │   ├── mapper/                    2D video mapper (modus 1)
 │   │   ├── homography.js          homografie eenheidsvierkant ↔ vierhoek, convexiteit
 │   │   ├── warp.js                vorm van een vlak: perspectief + mesh-warp, GPU-mesh met w
-│   │   ├── surfaces.js            2D-document: vlakken, lagen, media, validatie
+│   │   ├── surfaces.js            2D-document: vlakken, lagen, maskers, media, validatie
+│   │   ├── aids.js                testbeeld overal en solo: wat geprojecteerd wordt, zonder de mapping te wijzigen
 │   │   ├── patterns.js            ingebouwde testbeelden
 │   │   ├── mediaLibrary.js        video's/afbeeldingen: laden, loop, mute, synchroon afspelen
 │   │   ├── pictureTransform.js    spiegelen/draaien/bijsnijden als matrix (app, After Effects, Blender)
@@ -395,7 +513,8 @@ projection-mapping/
 │   │   ├── mapperOverlay.js       2D: hendels, randlijnen, diagonaal kruis, statusregel
 │   │   ├── sceneRenderer.js       3D: wireframe, verborgen lijnen, vlakken
 │   │   ├── calibratedCamera.js    3D: camera rechtstreeks uit OpenCV K, R, t
-│   │   └── overlay.js             3D: ankers, kruisjes op pixelniveau, statusregel
+│   │   ├── overlay.js             3D: ankers, kruisjes op pixelniveau, statusregel
+│   │   └── focusChart.js          het scherpstelbeeld
 │   ├── export/                    Blender en After Effects
 │   │   ├── blenderExport.js       3D: generator van het Python-script
 │   │   ├── cameraConversion.js    3D: OpenCV → Blender (Z-up, lens, shift)
@@ -404,9 +523,10 @@ projection-mapping/
 │   │   ├── blenderMapperExport.js 2D: generator van het Blender-script (.py)
 │   │   └── zip.js                 ZIP-bestanden maken in de browser
 │   ├── model/                     doos, OBJ/GLB laden, IndexedDB-opslag van het model
-│   ├── storage/                   persistence.js (localStorage, autosave, JSON), mediaStore.js (IndexedDB)
+│   ├── storage/                   persistence.js (localStorage, autosave, JSON), projects.js (projecten), mediaStore.js (IndexedDB)
 │   ├── core/                      state (undo/redo), standaardwaarden, ankers
-│   └── ui/                        modus-tabs, zijpaneel, zwevend paneel, muis/toetsen, Beamer Mode, export
+│   └── ui/                        modus-tabs, zijpaneel, zwevend paneel, muis/toetsen, Beamer Mode, export,
+│                                  tutorial en hulp (helpUi.js), hulpmiddelen (aidsUi.js), projecten (projectsUi.js)
 ├── vendor/                        Three.js r187 en OpenCV.js 4.12.0 (offline)
 ├── dist/                          standalone build (één HTML-bestand)
 ├── scripts/                       serve.mjs (webserver), build-standalone.mjs
@@ -417,8 +537,8 @@ projection-mapping/
 
 | Commando | Wat er getest wordt |
 |---|---|
-| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. |
-| `npm run test:e2e` | Twee tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. **Tutorial en hulp:** de stappen en teksten van beide tutorials, de onthouden toestand, stappen die zichzelf afvinken en daarna overgeslagen worden, de ring op de volgende hoek of op het volgende (zelf gekozen) anker. **Hulpmiddelen:** maskers (zwart en bovenop, ook na het laden), testbeeld overal en solo zonder dat het document verandert. **Projecten:** aanmaken, bewaren, openen, hernoemen, kopiëren en verwijderen; media van alle projecten blijven bewaard; kapotte gegevens, een volle opslag, en geen ongedaan maken terug in een ander project. |
+| `npm run test:e2e` | Drie tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Tutorial en hulp:** het welkomstvenster; de hele 2D-tutorial zoals een gebruiker hem doorloopt. Elke stap moet herkend worden en het kaartje moet vanzelf verder gaan; de ring moet op de hendel staan die je moet slepen, en het kaartje mag die nooit bedekken. Verder: het scherpstelbeeld in de pixels (en niets te bewerken zolang het zichtbaar is); een masker moet zwart zijn in de geprojecteerde pixels; tutorial aan/uit, klein maken en het hulpvenster; blackout, testbeeld overal en solo in de pixels, zonder dat de mapping verandert; projecten (nieuw, openen, kopie, verwijderen, download en import, voorbeeldplaatje, herladen); de 3D-tutorial met zes ankers, tot en met de Blender-export. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run test:blender` | Draait gegenereerde scripts in **echte Blender** (bpy) en controleert met Blenders eigen camerawiskunde dat elk anker op dezelfde pixel valt. **2D:** bouwt en rendert een 2D-export (perspectief met gedraaid, gespiegeld en bijgesneden beeld, gebogen raster, zachte rand, halve dekking, verborgen vlak, herhalende video) en vergelijkt het beamerbeeld met de kleuren uit de app. Stel `BLENDER_PYTHONS=/pad/naar/python-met-bpy` in, of zet `blender` in je PATH. Getest met Blender 4.5 LTS en 5.3. |
 | `npm run build` | Bouwt `dist/projection-mapping-calibrator.html` opnieuw (`npm install` installeert eenmalig esbuild). |
 

@@ -57,7 +57,9 @@ export class MapperOverlay {
       const hovered = s.id === mui.hoverSurfaceId;
       if (!disp.showOutlines && !hovered && warp.convex) continue;
       const color = warp.convex ? disp.outlineColor : WARN;
-      this.path(outlinePolygon(warp, s), true, color, thin, hovered ? 0.95 : 0.5, s.locked ? [6 * dpr, 4 * dpr] : []);
+      // locked: long dashes, mask: short dashes
+      const dash = s.locked ? [6 * dpr, 4 * dpr] : s.mask ? [2 * dpr, 3 * dpr] : [];
+      this.path(outlinePolygon(warp, s), true, color, thin, hovered ? 0.95 : 0.5, dash);
       if (disp.showLabels) this.text(s.name, warp.map(0.5, 0.56), color, 0.75, 12);
     }
     if (selected) this.drawSelected(selected, mui, disp);

@@ -20,6 +20,8 @@
  *    crop: [x, y, w, h]                 part of the picture that is shown (fractions)
  *    flipX, flipY, rotation 0|90|180|270
  *    visible, locked
+ *    mask                             a black "mask": covers whatever lies below it (source is
+ *                                     always the colour #000000, so every export draws it black)
  *  }
  *
  *  Media { id, name, kind: 'image'|'video', mime, size, width, height, duration, muted }
@@ -78,10 +80,18 @@ export function nextSurfaceId(doc) {
 }
 
 function nextSurfaceName(doc) {
-  let n = doc.surfaces.length + 1;
+  let n = doc.surfaces.filter((s) => !s.mask).length + 1;
   while (doc.surfaces.some((s) => s.name === `Vlak ${n}`)) n++;
   return `Vlak ${n}`;
 }
+
+function nextMaskName(doc) {
+  let n = doc.surfaces.filter((s) => s.mask).length + 1;
+  while (doc.surfaces.some((s) => s.name === `Masker ${n}`)) n++;
+  return `Masker ${n}`;
+}
+
+export const MASK_COLOR = '#000000';
 
 /** Default rectangle for a new surface: 4:3, 40 % of the image height, cascaded around the centre. */
 export function defaultRect(doc) {
@@ -125,7 +135,23 @@ export function makeSurface(doc, { cols = 2, rows = 2, rect = defaultRect(doc), 
     rotation: 0,
     visible: true,
     locked: false,
+    mask: false,
   };
+}
+
+/**
+ * A new mask: a black quad (a beamer shows black as "no light") that covers whatever lies below
+ * it. Added on top of all other surfaces by the caller.
+ */
+export function makeMask(doc, o = {}) {
+  return { ...makeSurface(doc, { name: nextMaskName(doc), ...o }), source: 'color', color: MASK_COLOR, mask: true };
+}
+
+/** Turns a surface into a mask or back into a normal surface (showing the alignment grid). */
+export function setMask(s, on) {
+  if (on) Object.assign(s, { mask: true, source: 'color', color: MASK_COLOR });
+  else Object.assign(s, { mask: false, source: 'pattern', pattern: 'grid', color: '#ffffff' });
+  return s;
 }
 
 /* ------------------------------------------------------------------ editing (on a draft) */
@@ -248,8 +274,9 @@ export function normalizeMapperDoc(raw) {
     const crop = Array.isArray(s.crop) && s.crop.length === 4 ? s.crop.map((v) => num(v, 0, 0, 1)) : [0, 0, 1, 1];
     crop[2] = Math.max(0.01, Math.min(crop[2], 1 - crop[0]));
     crop[3] = Math.max(0.01, Math.min(crop[3], 1 - crop[1]));
-    const mediaId = typeof s.mediaId === 'string' && mediaIds.has(s.mediaId) ? s.mediaId : null;
-    let source = oneOf(s.source, ['pattern', 'color', 'media'], 'pattern');
+    const mask = !!s.mask;
+    const mediaId = !mask && typeof s.mediaId === 'string' && mediaIds.has(s.mediaId) ? s.mediaId : null;
+    let source = mask ? 'color' : oneOf(s.source, ['pattern', 'color', 'media'], 'pattern');
     if (source === 'media' && !mediaId) source = 'pattern';
     doc.surfaces.push({
       id,
@@ -260,7 +287,7 @@ export function normalizeMapperDoc(raw) {
       interpolation: oneOf(s.interpolation, ['smooth', 'linear'], 'smooth'),
       source,
       pattern: oneOf(s.pattern, PATTERNS.map((p) => p.id), 'grid'),
-      color: hex(s.color, '#ffffff'),
+      color: mask ? MASK_COLOR : hex(s.color, '#ffffff'),
       mediaId,
       opacity: num(s.opacity, 1, 0, 1),
       feather: num(s.feather, 0, 0, 0.5),
@@ -270,6 +297,7 @@ export function normalizeMapperDoc(raw) {
       rotation: oneOf(Number(s.rotation), [0, 90, 180, 270], 0),
       visible: s.visible !== false,
       locked: !!s.locked,
+      mask,
     });
   }
   pruneMedia(doc);
@@ -288,7 +316,9 @@ export function normalizeMapperDoc(raw) {
   return doc;
 }
 
-/** Short type description: "Quad" or "Raster 3 × 3". */
+/** Short type description: "Quad", "Raster 3 × 3", "Masker" or "Masker 3 × 3". */
 export function surfaceKind(s) {
-  return s.cols === 2 && s.rows === 2 ? 'Quad' : `Raster ${s.cols} × ${s.rows}`;
+  const quad = s.cols === 2 && s.rows === 2;
+  if (s.mask) return quad ? 'Masker' : `Masker ${s.cols} × ${s.rows}`;
+  return quad ? 'Quad' : `Raster ${s.cols} × ${s.rows}`;
 }

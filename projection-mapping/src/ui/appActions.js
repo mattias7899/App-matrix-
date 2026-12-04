@@ -56,6 +56,17 @@ export function createAppActions({ store, mstore, actions, mapper, media }) {
       store.updateUi({ uiHidden: !store.ui.uiHidden });
     },
 
+    /** B: the projected picture completely black (handles stay unless H) — in both modes. */
+    toggleBlackout(force) {
+      const on = typeof force === 'boolean' ? force : !store.ui.blackout;
+      if (on !== store.ui.blackout) store.updateUi({ blackout: on });
+    },
+    /** The full-frame focus chart (sharpness, keystone, overscan) — in both modes. */
+    toggleFocusChart(force) {
+      const on = typeof force === 'boolean' ? force : !store.ui.focusChart;
+      if (on !== store.ui.focusChart) store.updateUi({ focusChart: on });
+    },
+
     undo: () => active().undo(),
     redo: () => active().redo(),
     canUndo: () => (is2d() ? mstore.canUndo() : store.canUndo()),
