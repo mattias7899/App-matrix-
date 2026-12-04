@@ -14,6 +14,7 @@ import { describeCamera } from '../calibration/pinhole.js';
 import { MIN_POINTS_POSE, MIN_POINTS_INTRINSICS } from '../calibration/solver.js';
 import { blenderCameraFromOpenCV } from '../export/cameraConversion.js';
 import { savedCalibrationInfo } from '../storage/persistence.js';
+import { setValue, setChecked, setText, setHtml, esc } from './dom.js';
 
 const $ = (id) => document.getElementById(id);
 const DEG = 180 / Math.PI;
@@ -37,29 +38,6 @@ export function errorClass(px) {
 }
 
 const fmt = (v, digits = 1) => (Number.isFinite(v) ? v.toFixed(digits) : '–');
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-/** Sets an input's value unless the user is editing it right now. */
-function setValue(el, value) {
-  if (!el || document.activeElement === el) return;
-  const v = String(value);
-  if (el.value !== v) el.value = v;
-}
-
-function setChecked(el, value) {
-  if (el && el.checked !== !!value) el.checked = !!value;
-}
-
-function setText(el, text) {
-  if (el && el.textContent !== text) el.textContent = text;
-}
-
-function setHtml(el, html) {
-  if (el && el.__html !== html) {
-    el.innerHTML = html;
-    el.__html = html;
-  }
-}
 
 export class Panel {
   /**
@@ -70,6 +48,7 @@ export class Panel {
    * @param {import('../model/modelRuntime.js').ModelRuntime} deps.runtime
    * @param {import('../calibration/calibrationService.js').CalibrationService} deps.service
    * @param {Function} deps.toast
+   * @param {ReturnType<import('./appActions.js').createAppActions>} deps.app  mode-aware undo/redo
    */
   constructor(deps) {
     Object.assign(this, deps);
@@ -88,9 +67,9 @@ export class Panel {
     const on = (id, event, fn) => $(id).addEventListener(event, fn);
     const num = (id) => parseFloat($(id).value);
 
-    // history
-    on('btn-undo', 'click', () => actions.undo());
-    on('btn-redo', 'click', () => actions.redo());
+    // history (of the active mode: 2D mapping or 3D calibration)
+    on('btn-undo', 'click', () => this.app.undo());
+    on('btn-redo', 'click', () => this.app.redo());
 
     // 1. beamer
     on('proj-preset', 'change', (e) => {
@@ -306,6 +285,7 @@ export class Panel {
     const { doc, ui } = state;
     this.renderHeader(doc, ui);
     this.renderProjector(doc, ui);
+    if (ui.mode === '2d') return; // the 3D sections are hidden (mapperPanel.js renders the 2D ones)
     this.renderObject(doc, ui);
     this.renderAnchors(doc, ui);
     this.renderSolver(doc, ui);
@@ -314,8 +294,8 @@ export class Panel {
   }
 
   renderHeader(doc, ui) {
-    $('btn-undo').disabled = !this.store.canUndo();
-    $('btn-redo').disabled = !this.store.canRedo();
+    $('btn-undo').disabled = !this.app.canUndo();
+    $('btn-redo').disabled = !this.app.canRedo();
     const el = $('cv-status');
     const cls = `cv-status ${ui.cv.status}`;
     if (el.className !== cls) el.className = cls;

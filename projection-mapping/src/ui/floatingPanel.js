@@ -1,10 +1,11 @@
 /**
  * floatingPanel.js — the small control panel shown in Beamer Mode (fullscreen).
  *
- * It offers the essentials for fine alignment directly on the projection: 1-pixel nudge
- * buttons, next/previous anchor, release, undo/redo, solve, save and export. It can be dragged
- * by its title bar (its position is kept inside the screen) and H hides it completely, so that
- * only the calibration lines are projected.
+ * At the top: the mode tabs (2D Video Mapper / 3D Blender Calibrator). Below them the body of
+ * the active mode; this class drives the 3D body: 1-pixel nudge buttons, next/previous anchor,
+ * release, undo/redo, solve, save and export. The 2D body is rendered by mapperPanel.js.
+ * The panel can be dragged by its title bar (its position is kept inside the screen) and H hides
+ * it completely, together with all control points, so that only the projection remains.
  */
 
 import { errorClass } from './panel.js';
@@ -89,7 +90,7 @@ export class FloatingPanel {
 
   /** @param {{doc:object, ui:object}} state */
   render({ doc, ui }) {
-    if (!ui.beamer || ui.uiHidden) return; // not visible: nothing to update
+    if (!ui.beamer || ui.uiHidden || ui.mode === '2d') return; // not visible: nothing to update
     const sol = doc.solution;
     const rms = $('fp-rms');
     const rmsText = sol ? `RMS ${sol.rms.toFixed(2)} px` : '';

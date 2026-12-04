@@ -2,9 +2,12 @@
  * app.css — dark control UI around a pure black projection stage.
  *
  * States on <body>:
+ *   .mode-2d / .mode-3d   which tool is shown: elements marked data-mode="2d" / "3d" only
+ *                         appear in their own mode (panels, canvases, floating panel bodies)
  *   .beamer     fullscreen Beamer Mode: side panel hidden, stage covers the whole screen,
  *               floating panel shown instead
- *   .ui-hidden  H pressed: side panel (windowed) or floating panel (beamer) hidden
+ *   .ui-hidden  H pressed: side panel (windowed) or floating panel (beamer) hidden; the
+ *               control points (anchors, handles) are not drawn either
  *   .idle       beamer mode + no mouse movement for a while: cursor hidden
  */
 
@@ -65,6 +68,58 @@ body {
 body.beamer #panel,
 body.ui-hidden #panel {
   display: none;
+}
+
+/* ------------------------------------------------------------------ modes (2D mapper / 3D calibrator) */
+
+body.mode-2d [data-mode='3d'],
+body.mode-3d [data-mode='2d'],
+body:not(.mode-2d):not(.mode-3d) [data-mode] {
+  display: none !important;
+}
+
+.mode-tabs {
+  display: flex;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.mode-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.mode-tabs button + button {
+  border-left: 1px solid var(--line);
+}
+
+.mode-tabs button:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.mode-tabs button.active,
+.mode-tabs button.active:hover {
+  background: var(--panel-3);
+  color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.busy {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 12px;
 }
 
 .panel-head {
@@ -329,7 +384,9 @@ button:focus-visible,
   outline-offset: 1px;
 }
 
-button:disabled {
+button:disabled,
+select:disabled,
+input:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -637,6 +694,159 @@ details.sub[open] > summary {
   text-decoration: line-through;
 }
 
+/* ------------------------------------------------------------------ 2D surfaces */
+
+.surface-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.surface-list:empty {
+  display: none;
+}
+
+.surface {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.surface:last-child {
+  border-bottom: 0;
+}
+
+.surface:hover {
+  background: var(--panel-2);
+}
+
+.surface.selected {
+  background: #262310;
+  box-shadow: inset 3px 0 0 var(--select);
+}
+
+.surface .badge {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  background: rgba(0, 229, 255, 0.12);
+  color: var(--accent);
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.surface.selected .badge {
+  border-color: var(--select);
+  color: var(--select);
+  background: rgba(255, 212, 0, 0.12);
+}
+
+.surface .name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.surface .name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: 10.5px;
+}
+
+.surface.warn .name small {
+  color: var(--warn);
+}
+
+.surface.is-hidden .nm,
+.surface.is-hidden .badge {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.surface .acts {
+  display: flex;
+  gap: 2px;
+}
+
+.surface .acts button {
+  min-height: 24px;
+  min-width: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.surface .acts button:hover {
+  border-color: var(--line);
+}
+
+.surface .acts button.off,
+.surface .acts button[data-sact='locked']:not(.on) {
+  opacity: 0.3;
+}
+
+.surface .acts button.on {
+  border-color: var(--select);
+}
+
+.surface-info {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.surface-info b {
+  color: var(--select);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.warn-line {
+  margin-top: 4px;
+  color: var(--warn);
+}
+
+.grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.grid4 .field {
+  position: relative;
+}
+
+.grid4 input[type='number'] {
+  padding-right: 20px;
+}
+
+.m-gridsize {
+  margin-top: 10px;
+}
+
+#m-sel-body > .row,
+#m-sel-body > .checks {
+  margin-bottom: 6px;
+}
+
 /* ------------------------------------------------------------------ results */
 
 .solve-status {
@@ -831,7 +1041,10 @@ body.idle #stage {
   top: 16px;
   right: 16px;
   z-index: 10;
-  width: 236px;
+  width: 300px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(13, 16, 21, 0.94);
@@ -910,22 +1123,26 @@ body.beamer.ui-hidden .floating {
   font-size: 15px;
 }
 
-.fp-pad button[data-nudge='0,-1'] {
+.fp-pad button[data-nudge='0,-1'],
+.fp-pad button[data-m-nudge='0,-1'] {
   grid-column: 2;
   grid-row: 1;
 }
 
-.fp-pad button[data-nudge='-1,0'] {
+.fp-pad button[data-nudge='-1,0'],
+.fp-pad button[data-m-nudge='-1,0'] {
   grid-column: 1;
   grid-row: 2;
 }
 
-.fp-pad button[data-nudge='0,1'] {
+.fp-pad button[data-nudge='0,1'],
+.fp-pad button[data-m-nudge='0,1'] {
   grid-column: 2;
   grid-row: 2;
 }
 
-.fp-pad button[data-nudge='1,0'] {
+.fp-pad button[data-nudge='1,0'],
+.fp-pad button[data-m-nudge='1,0'] {
   grid-column: 3;
   grid-row: 2;
 }
@@ -940,6 +1157,77 @@ body.beamer.ui-hidden .floating {
   flex: 1;
   min-height: 28px;
   padding: 0 4px;
+}
+
+.fp-tabs {
+  margin: 8px 10px 0;
+}
+
+.fp-tabs button {
+  min-height: 28px;
+  font-size: 11.5px;
+}
+
+.fp-row select,
+.fp-select {
+  flex: 1 1 auto;
+  height: 28px;
+  font-size: 12px;
+}
+
+.fp-select {
+  margin-bottom: 4px;
+}
+
+.fp-row button.fp-narrow {
+  flex: 0 0 32px;
+}
+
+.fp-row .file-btn {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.fp-row .file-btn > span {
+  min-height: 28px;
+  padding: 0 4px;
+}
+
+.fp-row label.check {
+  flex: 1 1 auto;
+  margin: 2px 0;
+}
+
+.fp-gridrow {
+  align-items: center;
+  color: var(--muted);
+}
+
+.fp-gridrow input[type='number'] {
+  flex: 1 1 0;
+  height: 28px;
+}
+
+.fp-more {
+  margin: 6px 0;
+}
+
+.fp-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.fp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.fp-anchor .dim {
+  color: var(--dim);
 }
 
 .fp-hint {

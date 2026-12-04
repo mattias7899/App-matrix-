@@ -8,6 +8,8 @@
  *   camera mode (V) ........... drag = orbit, Shift/right-drag = pan, wheel = zoom
  *   pick mode (P) ............. click a model vertex to add it as an anchor
  * Keyboard: see SHORTCUTS below (also listed in the side panel).
+ * Only active in the 3D calibrator mode (the 2D mapper has mapperInteraction.js). While the
+ * interface and anchors are hidden (H) the mouse edits nothing — you would be editing blind.
  */
 
 import { orbit, pan, dolly, distanceTo } from '../calibration/cameraNav.js';
@@ -21,7 +23,7 @@ export const SHORTCUTS = [
   ['Delete / Backspace', 'Anker loslaten'],
   ['Shift + slepen', 'Fijn slepen (1/5 snelheid)'],
   ['Rechtermuisklik', 'Anker loslaten'],
-  ['H', 'Interface verbergen / tonen'],
+  ['H', 'Interface en ankers verbergen / tonen'],
   ['F', 'Fullscreen (Beamer Mode) aan/uit'],
   ['V', 'Camera vrij bewegen (grove uitlijning)'],
   ['P', 'Ankers kiezen op eigen model'],
@@ -53,11 +55,15 @@ export class Interaction {
     s.addEventListener('pointermove', (e) => this.onPointerMove(e));
     s.addEventListener('pointerup', (e) => this.onPointerUp(e));
     s.addEventListener('pointercancel', (e) => this.onPointerUp(e));
-    s.addEventListener('pointerleave', () => this.store.ui.hoverId && this.store.updateUi({ hoverId: null }));
+    s.addEventListener('pointerleave', () => this.active && this.store.ui.hoverId && this.store.updateUi({ hoverId: null }));
     s.addEventListener('contextmenu', (e) => this.onContextMenu(e));
     s.addEventListener('dblclick', (e) => this.onDoubleClick(e));
     s.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
     window.addEventListener('keydown', (e) => this.onKeyDown(e));
+  }
+
+  get active() {
+    return this.store.ui.mode !== '2d';
   }
 
   /* ------------------------------------------------------------------ coordinates */
@@ -105,6 +111,7 @@ export class Interaction {
 
   onPointerDown(e) {
     const { ui } = this.store;
+    if (!this.active || ui.uiHidden) return;
     const uv = this.toProjector(e);
     if (ui.navMode) {
       this.nav = { last: [e.clientX, e.clientY], mode: e.button === 2 || e.button === 1 || e.shiftKey ? 'pan' : 'orbit' };
@@ -135,6 +142,7 @@ export class Interaction {
   }
 
   onPointerMove(e) {
+    if (!this.active) return;
     const uv = this.toProjector(e);
     if (this.drag) {
       const d = this.drag;
@@ -154,7 +162,7 @@ export class Interaction {
       return;
     }
     const { ui } = this.store;
-    if (ui.navMode || ui.pickMode) return;
+    if (ui.navMode || ui.pickMode || ui.uiHidden) return;
     const hit = this.hitTest(uv);
     const id = hit ? hit.id : null;
     if (id !== ui.hoverId) this.store.updateUi({ hoverId: id });
@@ -172,8 +180,9 @@ export class Interaction {
   }
 
   onContextMenu(e) {
+    if (!this.active) return;
     e.preventDefault();
-    if (this.store.ui.navMode) return;
+    if (this.store.ui.navMode || this.store.ui.uiHidden) return;
     const hit = this.hitTest(this.toProjector(e));
     if (hit) {
       this.actions.select(hit.id);
@@ -182,13 +191,13 @@ export class Interaction {
   }
 
   onDoubleClick(e) {
-    if (this.store.ui.navMode || this.store.ui.pickMode) return;
+    if (!this.active || this.store.ui.navMode || this.store.ui.pickMode || this.store.ui.uiHidden) return;
     const hit = this.hitTest(this.toProjector(e));
     if (hit && !hit.placed) this.actions.placeAtPrediction(hit.id);
   }
 
   onWheel(e) {
-    if (!this.store.ui.navMode) return;
+    if (!this.active || !this.store.ui.navMode || this.store.ui.uiHidden) return;
     e.preventDefault();
     const target = this.target();
     const factor = Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 200) * 0.0015);
@@ -229,6 +238,7 @@ export class Interaction {
   /* ------------------------------------------------------------------ keyboard */
 
   onKeyDown(e) {
+    if (!this.active) return;
     const t = e.target;
     const tag = (t && t.tagName) || '';
     // Form fields keep their own keys (typing, arrow keys in selects and sliders …).

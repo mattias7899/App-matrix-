@@ -8,6 +8,7 @@
  *  placed anchor    : full crosshair + ring + number (selected = highlight colour)
  *  unplaced anchor  : dashed ring at the position predicted by the current camera
  *  residual         : red line from the anchor to where the solved camera projects the 3D point
+ * While the interface is hidden (H) no anchors are drawn: only the wireframe is projected.
  */
 
 export class AnchorOverlay {
@@ -45,6 +46,8 @@ export class AnchorOverlay {
       ctx.setLineDash([]);
       ctx.strokeRect(0.5, 0.5, canvas.width - 1, canvas.height - 1);
     }
+
+    if (ui.uiHidden) return; // H: interface and control points hidden
 
     // Crosshair lines are exactly one projector pixel wide (one device pixel in the preview), so
     // in Beamer Mode they light precisely the pixel row/column the anchor sits on. Odd line widths

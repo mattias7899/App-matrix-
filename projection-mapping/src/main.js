@@ -1,23 +1,49 @@
 /**
  * main.js — application bootstrap.
  *
- *   UI (panel, floating panel, mouse/keyboard) ──actions──▶ store (doc + ui, undo/redo)
- *                                                             │ subscribe
- *            ┌────────────────────────────────────────────────┼──────────────────────────┐
- *            ▼                                                ▼                          ▼
- *   CalibrationService (OpenCV.js)              frame loop (1× per animation frame)   autosave
- *   re-solves when anchors change and           Three.js wireframe + 2D anchor        (localStorage,
- *   writes camera + solution into the doc       overlay + panels                      debounced)
+ * Two tools share one stage, one beamer window and the same keys for Beamer Mode (F) and
+ * "hide everything" (H); the tabs at the top of the panels switch between them:
  *
- * Module map:  calibration/ = maths (OpenCV bridge, solver)   render/ = Three.js + overlay
- *              export/ = Blender script generator              ui/ = panels, input, beamer mode
- *              model/ = box + OBJ/GLB models                   storage/ = save / load
+ *   2D Video Mapper        mstore (2D document + its UI, own undo history)
+ *                          corner-pinning / mesh-warping of quads and grids, images, videos
+ *   3D Blender Calibrator  store  (3D document + the app UI: mode, beamer, H — own undo history)
+ *                          anchors → OpenCV solvePnP → Blender export
+ *
+ *   UI (panels, mouse/keyboard) ──actions──▶ store / mstore ──subscribe──▶ frame loop + autosave
+ *
+ *   frame loop (≤ 1× per animation frame): the active mode's WebGL view + editing overlay +
+ *   panels; while a video plays (or an animated test pattern is shown) the 2D picture is
+ *   redrawn every frame, the rest only when something changed.
+ *
+ * Module map:  calibration/ = maths (OpenCV bridge, solver)   render/ = Three.js views + overlays
+ *              mapper/ = 2D surfaces, homography, warp, media  ui/ = panels, input, beamer mode
+ *              export/ = Blender script generator              storage/ = save / load
+ *              model/ = box + OBJ/GLB models
  */
 
 import { createStore } from './core/store.js';
 import { createDefaultDoc, createDefaultUi, APP_VERSION } from './core/defaults.js';
 import { activeAnchors } from './core/anchors.js';
-import { readAutosave, writeAutosave, savedCalibrationInfo } from './storage/persistence.js';
+import {
+  readAutosave,
+  writeAutosave,
+  savedCalibrationInfo,
+  readMapperAutosave,
+  writeMapperAutosave,
+  readMode,
+  writeMode,
+  storedMediaIds,
+} from './storage/persistence.js';
+import { collectGarbage } from './storage/mediaStore.js';
+import { createDefaultMapperDoc, rescaleMapperDoc, surfaceKind } from './mapper/surfaces.js';
+import { warpOf } from './mapper/warp.js';
+import { MediaLibrary } from './mapper/mediaLibrary.js';
+import { MapperRenderer } from './render/mapperRenderer.js';
+import { MapperOverlay } from './render/mapperOverlay.js';
+import { createMapperActions, createMapperUi } from './ui/mapperActions.js';
+import { MapperInteraction } from './ui/mapperInteraction.js';
+import { MapperPanel } from './ui/mapperPanel.js';
+import { createAppActions } from './ui/appActions.js';
 import { ModelRuntime } from './model/modelRuntime.js';
 import { SceneRenderer } from './render/sceneRenderer.js';
 import { AnchorOverlay } from './render/overlay.js';
@@ -43,20 +69,43 @@ function boot() {
 
   /* ------------------------------------------------------------------ state */
   const restored = readAutosave();
+  const restoredMap = readMapperAutosave();
   const ui = createDefaultUi();
   const saved = savedCalibrationInfo();
   ui.savedAt = saved ? saved.savedAt : null;
+  // last used mode; on a first visit the 2D mapper, unless this browser already has a 3D calibration
+  ui.mode = readMode() || (restored && !restoredMap ? '3d' : '2d');
+  writeMode(ui.mode);
   const store = createStore({ doc: restored ? restored.doc : createDefaultDoc(), ui });
+
+  // 2D video mapper: its own document and undo history. Its pixel space always follows the
+  // beamer resolution of the 3D document (the one resolution setting both tools share).
+  const mdoc = restoredMap ? restoredMap.doc : createDefaultMapperDoc(store.doc.projector);
+  rescaleMapperDoc(mdoc, store.doc.projector.width, store.doc.projector.height);
+  const mui = createMapperUi();
+  mui.selectedId = mdoc.surfaces.length ? mdoc.surfaces[mdoc.surfaces.length - 1].id : null; // handles visible right away
+  const mstore = createStore({ doc: mdoc, ui: mui });
 
   /* ------------------------------------------------------------------ modules */
   const runtime = new ModelRuntime();
+  const media = new MediaLibrary({ onChange: () => requestFrame(), onNotice: (msg, kind) => toast(msg, { kind: kind || 'info', timeout: 8000 }) });
   const renderer = new SceneRenderer($('gl'));
+  const mapperRenderer = new MapperRenderer($('gl2d'), media);
   const overlay = new AnchorOverlay($('overlay'));
+  const mapperOverlay = new MapperOverlay($('overlay'));
   const service = new CalibrationService(store);
-  const actions = createActions({ store, runtime, service, toast });
+  // the JSON project file carries both documents; the 3D actions reach the 2D one through this
+  const project = {
+    getMapperDoc: () => mstore.doc,
+    applyMapperDoc: (doc) => mapper.applyDoc(doc),
+  };
+  const actions = createActions({ store, runtime, service, toast, project });
+  const mapper = createMapperActions({ mstore, media, toast, getProjector: () => store.doc.projector });
+  const app = createAppActions({ store, mstore, actions, mapper, media });
   const beamer = new BeamerMode({ store, actions, toast });
-  const panel = new Panel({ store, actions, beamer, runtime, service, toast });
+  const panel = new Panel({ store, actions, beamer, runtime, service, toast, app });
   const floating = new FloatingPanel({ store, actions, beamer });
+  const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer });
 
   /** Anchor id → [u, v, depth] with the current camera (cached per document version). */
   let projCache = { doc: null, map: new Map() };
@@ -69,6 +118,7 @@ function boot() {
     return projCache.map;
   };
 
+  // Mouse and keyboard: each handler only acts in its own mode.
   new Interaction({
     surface: $('overlay'),
     store,
@@ -76,6 +126,14 @@ function boot() {
     getProjected,
     renderer,
     runtime,
+    toggleBeamer: () => beamer.toggle(),
+  });
+  new MapperInteraction({
+    surface: $('overlay'),
+    appStore: store,
+    mstore,
+    actions: mapper,
+    toggleUi: () => app.toggleUi(),
     toggleBeamer: () => beamer.toggle(),
   });
 
@@ -116,38 +174,80 @@ function boot() {
     frame.style.width = `${cssW}px`;
     frame.style.height = `${cssH}px`;
     renderer.setSize(devW, devH, devW / W);
+    mapperRenderer.setSize(devW, devH);
     overlay.setSize(cssW, cssH, dpr);
+    mapperOverlay.dpr = dpr;
   }
 
   /* ------------------------------------------------------------------ frame loop */
   let frameRequested = false;
+  let stateChanged = true; // false: an animation-only frame (video / animated pattern)
   let lastDisplay = '';
+  /** Full redraw (state changed). */
   function requestFrame() {
+    stateChanged = true;
+    scheduleFrame();
+  }
+  function scheduleFrame() {
     if (frameRequested) return;
     frameRequested = true;
     requestAnimationFrame(drawFrame);
   }
 
-  function drawFrame() {
+  function drawFrame(time) {
     frameRequested = false;
+    const full = stateChanged;
+    stateChanged = false;
     const { doc, ui: u } = store;
-    const body = document.body.classList;
-    body.toggle('beamer', !!u.beamer);
-    body.toggle('ui-hidden', !!u.uiHidden);
-    if (!u.beamer) body.remove('idle');
-    layout();
-
-    if (runtime.sync(doc.model)) renderer.setMesh(runtime.current);
-    const display = JSON.stringify(doc.display);
-    if (display !== lastDisplay) {
-      lastDisplay = display;
-      renderer.setDisplay(doc.display);
+    const is2d = u.mode === '2d';
+    if (full) {
+      const body = document.body.classList;
+      body.toggle('beamer', !!u.beamer);
+      body.toggle('ui-hidden', !!u.uiHidden);
+      body.toggle('mode-2d', is2d);
+      body.toggle('mode-3d', !is2d);
+      if (!u.beamer) body.remove('idle');
+      layout();
     }
-    renderer.setCamera(doc.camera, doc.projector.width, doc.projector.height);
-    renderer.flush();
-    overlay.draw({ doc, ui: u, projected: getProjected(), hud: hudLines(doc, u), hint: hintText(u) });
-    panel.render(store);
-    floating.render(store);
+
+    if (is2d) {
+      if (full) mapperRenderer.sync(mstore.doc);
+      mapperRenderer.render(time);
+      if (full) mapperOverlay.draw({ doc: mstore.doc, mui: mstore.ui, ui: u, hud: mapperHudLines(mstore.doc, mstore.ui, u, media) });
+      // moving pictures: keep drawing every frame (only the WebGL view, not the panels)
+      if (mapperRenderer.needsAnimation()) scheduleFrame();
+    } else if (full) {
+      if (runtime.sync(doc.model)) renderer.setMesh(runtime.current);
+      const display = JSON.stringify(doc.display);
+      if (display !== lastDisplay) {
+        lastDisplay = display;
+        renderer.setDisplay(doc.display);
+      }
+      renderer.setCamera(doc.camera, doc.projector.width, doc.projector.height);
+      renderer.flush();
+      overlay.draw({ doc, ui: u, projected: getProjected(), hud: hudLines(doc, u), hint: hintText(u) });
+    }
+    if (full) {
+      panel.render(store);
+      floating.render(store);
+      mapperPanel.render();
+    }
+  }
+
+  // The 2D points live in projector pixels: when the beamer resolution changes (or an undo /
+  // import brings another one back) the mapping is re-expressed in the current resolution.
+  let projectorSyncQueued = false;
+  function syncProjector() {
+    if (projectorSyncQueued) return;
+    projectorSyncQueued = true;
+    queueMicrotask(() => {
+      projectorSyncQueued = false;
+      const { width, height } = store.doc.projector;
+      const p = mstore.doc.projector;
+      if (p.width !== width || p.height !== height) {
+        mstore.updateDoc((d) => rescaleMapperDoc(d, width, height), { history: 'none', reason: 'projector' });
+      }
+    });
   }
 
   let autosaveTimer = 0;
@@ -155,12 +255,30 @@ function boot() {
     if (changes.doc) {
       clearTimeout(autosaveTimer);
       autosaveTimer = setTimeout(() => writeAutosave(store.doc), AUTOSAVE_DELAY_MS);
+      syncProjector();
+    }
+    requestFrame();
+  });
+  let mapperAutosaveTimer = 0;
+  let mediaKey = '';
+  mstore.subscribe((state, changes) => {
+    if (changes.doc) {
+      clearTimeout(mapperAutosaveTimer);
+      mapperAutosaveTimer = setTimeout(() => writeMapperAutosave(mstore.doc), AUTOSAVE_DELAY_MS);
+      syncProjector();
+      const key = mstore.doc.media.map((m) => `${m.id}:${m.muted ? 1 : 0}`).join('|');
+      if (key !== mediaKey) {
+        mediaKey = key;
+        media.sync(mstore.doc.media);
+      }
     }
     requestFrame();
   });
   const flushAutosave = () => {
     clearTimeout(autosaveTimer);
     writeAutosave(store.doc);
+    clearTimeout(mapperAutosaveTimer);
+    writeMapperAutosave(mstore.doc);
   };
   window.addEventListener('pagehide', flushAutosave);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushAutosave());
@@ -214,10 +332,13 @@ function boot() {
     .catch((err) => {
       console.error(err);
       store.updateUi({ cv: { status: 'error', progress: 0, message: err.message, version: null } });
-      toast('OpenCV.js kon niet geladen worden — kalibreren is niet mogelijk. Gebruik de standalone build of controleer de internetverbinding.', {
-        kind: 'error',
-        timeout: 12000,
-      });
+      // only the 3D calibrator needs OpenCV (its panel and status line show the error as well)
+      if (store.ui.mode === '3d') {
+        toast('OpenCV.js kon niet geladen worden — kalibreren is niet mogelijk. Gebruik de standalone build of controleer de internetverbinding.', {
+          kind: 'error',
+          timeout: 12000,
+        });
+      }
     });
 
   /* ------------------------------------------------------------------ uploaded model (IndexedDB) */
@@ -225,7 +346,7 @@ function boot() {
     .restore()
     .then((ok) => {
       const { model } = store.doc;
-      if (model.kind === 'custom') {
+      if (model.kind === 'custom' && store.ui.mode === '3d') {
         if (!ok) {
           toast(`Het model “${model.custom ? model.custom.name : ''}” uit de vorige sessie staat niet meer in deze browser. Upload het opnieuw (ankers blijven behouden).`, {
             kind: 'warn',
@@ -243,9 +364,26 @@ function boot() {
       requestFrame();
     });
 
+  /* ------------------------------------------------------------------ 2D media */
+  media.setActive(store.ui.mode === '2d');
+  mediaKey = mstore.doc.media.map((m) => `${m.id}:${m.muted ? 1 : 0}`).join('|');
+  media.sync(mstore.doc.media);
+  // Files that no stored mapping refers to any more are removed from IndexedDB (after a grace
+  // period, so a file of a mapping that is still in another tab's undo history survives).
+  collectGarbage(new Set([...storedMediaIds(), ...mstore.doc.media.map((m) => m.id)])).catch(() => {});
+
   /* ------------------------------------------------------------------ start */
-  if (restored) {
-    toast(`Vorige sessie hersteld (${new Date(restored.savedAt).toLocaleString('nl-NL')}).`, {
+  const when = (iso) => new Date(iso).toLocaleString('nl-NL');
+  if (store.ui.mode === '2d') {
+    if (restoredMap) {
+      toast(`Vorige 2D-mapping hersteld (${when(restoredMap.savedAt)}).`, {
+        action: { label: 'Nieuw beginnen', onClick: () => mapper.reset() },
+      });
+    } else {
+      toast('2D Video Mapper: sleep de hoeken van het vlak naar je object, voeg vlakken toe met “Add Quad” / “Add 3x3 Grid” en upload een video of afbeelding. F = Beamer Mode, H = alles verbergen.', { timeout: 10000 });
+    }
+  } else if (restored) {
+    toast(`Vorige sessie hersteld (${when(restored.savedAt)}).`, {
       action: {
         label: 'Nieuw beginnen',
         onClick: () => {
@@ -262,12 +400,42 @@ function boot() {
 
   requestFrame();
   // Small debugging / automation hook (used by the end-to-end test).
-  window.pmc = { version: APP_VERSION, store, actions, runtime, service, renderer, beamer };
+  window.pmc = {
+    version: APP_VERSION,
+    store,
+    actions,
+    runtime,
+    service,
+    renderer,
+    beamer,
+    app,
+    mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer },
+  };
 }
 
-/** Status lines in the top-left corner of the projection (hidden when the interface is hidden in Beamer Mode). */
+/** 2D mapper status lines (top-left); hidden with the rest of the interface (H). */
+function mapperHudLines(doc, mui, ui, media) {
+  if (ui.uiHidden) return [];
+  const { width: W, height: H } = doc.projector;
+  const n = doc.surfaces.length;
+  const st = media.status();
+  const lines = [`2D · ${n} ${n === 1 ? 'vlak' : 'vlakken'}${st.videos ? ` · ${st.videos} ${st.videos === 1 ? 'video' : "video's"} ${st.playing ? '▶' : '⏸'}` : ''}`];
+  const s = doc.surfaces.find((x) => x.id === mui.selectedId);
+  if (s) {
+    const p = mui.selectedPoint;
+    const where = p === null || p === undefined ? 'heel vlak' : `punt ${p + 1}: ${Math.floor(s.points[p][0])}, ${Math.floor(s.points[p][1])} px`;
+    lines.push(`${s.name} · ${surfaceKind(s)} · ${where}${s.locked ? ' · vergrendeld' : ''}`);
+  }
+  const bad = doc.surfaces.filter((x) => x.visible && !warpOf(x).convex);
+  if (bad.length) lines.push(`⚠ ${bad.map((x) => x.name).join(', ')}: hoeken niet convex — geen perspectief`);
+  if (mui.busy) lines.push(mui.busy);
+  lines.push(`${W} × ${H} px${ui.beamer ? ' · H = alles verbergen' : ' · F = Beamer Mode · H = interface en hendels verbergen'}`);
+  return lines;
+}
+
+/** Status lines in the top-left corner of the projection (hidden with the interface: H). */
 function hudLines(doc, ui) {
-  if (ui.beamer && ui.uiHidden) return [];
+  if (ui.uiHidden) return [];
   const { width: W, height: H } = doc.projector;
   const lines = [];
   if (ui.cv.status === 'loading') lines.push(ui.cv.message);
@@ -286,11 +454,12 @@ function hudLines(doc, ui) {
   } else {
     lines.push(`${active}/${visible} ankers geplaatst`);
   }
-  lines.push(`${W} × ${H} px${ui.beamer ? ' · H = paneel' : ' · F = Beamer Mode · H = interface verbergen'}`);
+  lines.push(`${W} × ${H} px${ui.beamer ? ' · H = alles verbergen' : ' · F = Beamer Mode · H = interface en ankers verbergen'}`);
   return lines;
 }
 
 function hintText(ui) {
+  if (ui.uiHidden) return null;
   if (ui.navMode) return 'Camera-modus: sleep = draaien · Shift/rechts-sleep = schuiven · scroll = zoomen · V = klaar';
   if (ui.pickMode) return 'Ankers kiezen: klik op een hoekpunt van het model · P = klaar';
   return null;

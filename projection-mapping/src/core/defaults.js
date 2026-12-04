@@ -66,6 +66,7 @@ export function createDefaultDoc() {
 
 export function createDefaultUi() {
   return {
+    mode: '2d', // '2d' = 2D Video Mapper, '3d' = 3D Blender Calibrator (see ui/appActions.js)
     selectedId: null,
     hoverId: null,
     uiHidden: false,

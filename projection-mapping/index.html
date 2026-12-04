@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Projection Mapping Kalibratie → Blender</title>
-  <meta name="description" content="Kalibreer je beamer voor 3D projection mapping (Three.js + OpenCV.js solvePnP) en exporteer de camera naar Blender.">
+  <title>Projection Mapping — 2D Video Mapper &amp; 3D Blender Calibrator</title>
+  <meta name="description" content="Projection mapping in de browser: 2D video mapping met corner-pinning en mesh-warping (WebGL), en 3D beamerkalibratie (Three.js + OpenCV.js solvePnP) met export naar Blender.">
   <link rel="stylesheet" href="css/app.css">
   <!-- BUILD:IMPORTMAP -->
   <script type="importmap">
@@ -23,13 +23,18 @@
     <aside id="panel" aria-label="Bediening">
       <header class="panel-head">
         <div class="title-row">
-          <h1>Projection Mapping <span>Kalibratie</span></h1>
+          <h1>Projection Mapping</h1>
           <div class="history">
             <button type="button" id="btn-undo" class="icon" title="Ongedaan maken (Ctrl+Z)">↶</button>
             <button type="button" id="btn-redo" class="icon" title="Opnieuw (Ctrl+Shift+Z)">↷</button>
           </div>
         </div>
-        <div id="cv-status" class="cv-status loading" role="status">
+        <div class="mode-tabs" role="tablist" aria-label="Modus">
+          <button type="button" role="tab" id="tab-2d" data-mode-tab="2d" title="Vlakken, video's en afbeeldingen op de projectie uitlijnen (corner-pinning en mesh-warping)">2D Video Mapper</button>
+          <button type="button" role="tab" id="tab-3d" data-mode-tab="3d" title="Beamer kalibreren op een 3D-object (solvePnP) en exporteren naar Blender">3D Blender Calibrator</button>
+        </div>
+        <div id="m-busy" class="busy" data-mode="2d" role="status" hidden></div>
+        <div id="cv-status" class="cv-status loading" role="status" data-mode="3d">
           <span class="dot"></span><span id="cv-text">OpenCV.js laden…</span>
           <div class="bar"><div id="cv-bar"></div></div>
         </div>
@@ -71,11 +76,135 @@
           </div>
         </div>
         <button type="button" id="btn-beamer" class="primary big">⛶ Toggle Fullscreen (Beamer Mode)</button>
-        <p class="hint">Sleep dit venster naar de beamer (of kies een doelscherm) en druk op <kbd>F</kbd>. Met <kbd>H</kbd> verberg je de interface zodat alleen de lijnen oplichten.</p>
+        <p class="hint">Sleep dit venster naar de beamer (of kies een doelscherm) en druk op <kbd>F</kbd>. Met <kbd>H</kbd> verberg je de interface en alle controlepunten, zodat alleen <span data-mode="3d">de lijnen oplichten</span><span data-mode="2d">de beelden geprojecteerd worden</span>.</p>
       </section>
 
+      <!-- ================================================================ 2D VIDEO MAPPER -->
+
+      <!-- 2. Surfaces --------------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">2</span> Vlakken <small>quads &amp; rasters</small></h2>
+        <div class="row">
+          <button type="button" id="m-add-quad" class="primary" data-m-act="addQuad" title="Nieuw vlak met 4 hoekpunten (N)">＋ Add Quad</button>
+          <button type="button" id="m-add-grid" class="primary" data-m-act="addGrid" title="Nieuw onderverdeeld raster met 3 × 3 punten, voor gebogen vlakken (G)">＋ Add 3x3 Grid</button>
+        </div>
+        <ol id="m-surface-list" class="surface-list" aria-label="Vlakken, bovenaan de voorste laag"></ol>
+        <p id="m-list-empty" class="hint" hidden>Nog geen vlakken — voeg een quad of raster toe.</p>
+        <div class="row">
+          <button type="button" id="m-duplicate" data-m-act="duplicate" title="Dupliceren (Ctrl+D)">⧉ Dupliceer</button>
+          <button type="button" id="m-delete" data-m-act="remove" title="Verwijderen (Delete)">✕ Verwijder</button>
+        </div>
+        <div class="row">
+          <button type="button" id="m-forward" data-m-act="bringForward" title="Eén laag naar voren">▲ Bring Forward</button>
+          <button type="button" id="m-backward" data-m-act="sendBackward" title="Eén laag naar achteren">▼ Send Backward</button>
+        </div>
+        <p class="hint">Bovenaan de lijst = voorste laag. Sleep een hendel om een hoek- of rasterpunt te verplaatsen, sleep binnen een vlak om het hele vlak te verschuiven. <kbd>←↑↓→</kbd> = 1 px, <kbd>Shift</kbd>+pijl = 10 px, <kbd>Tab</kbd> = volgend punt.</p>
+      </section>
+
+      <!-- 3. Selected surface -------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">3</span> Geselecteerd vlak</h2>
+        <p id="m-sel-empty" class="hint">Geen vlak geselecteerd — klik een vlak in de lijst of op het beeld.</p>
+        <div id="m-sel-body">
+          <label class="field"><span>Naam</span><input type="text" id="m-name" maxlength="60" data-m-needs-sel></label>
+          <div id="m-surface-info" class="surface-info"></div>
+          <label class="field"><span>Beeld</span><select id="m-source" data-m-source></select></label>
+          <label class="field" data-m-when="color"><span>Kleur</span><input type="color" id="m-color" data-m-prop="color"></label>
+          <label class="file-btn" title="Video (.mp4, .webm) of afbeelding (.png, .jpg) voor dit vlak"><input type="file" id="m-media-file" data-m-file="add"><span>⇪ Upload video / afbeelding</span></label>
+          <div id="m-media-info" class="model-info" hidden></div>
+          <label class="file-btn" id="m-relink" hidden><input type="file" data-m-file="relink"><span>Bestand opnieuw koppelen…</span></label>
+          <div class="grid2">
+            <label class="field"><span>Dekking <output data-m-out="opacity"></output></span><input type="range" id="m-opacity" data-m-prop="opacity" min="0" max="1" step="0.01"></label>
+            <label class="field"><span>Zachte rand <output data-m-out="feather"></output></span><input type="range" id="m-feather" data-m-prop="feather" min="0" max="0.5" step="0.005"></label>
+          </div>
+          <div class="row">
+            <button type="button" data-m-act="flipX" data-m-needs-sel title="Beeld horizontaal spiegelen">⇋ Spiegel H</button>
+            <button type="button" data-m-act="flipY" data-m-needs-sel title="Beeld verticaal spiegelen">⇵ Spiegel V</button>
+            <button type="button" data-m-act="rotate" data-m-needs-sel title="Beeld 90° draaien">⟳ 0°</button>
+          </div>
+          <div class="grid3 m-gridsize">
+            <label class="field"><span>Punten / rij</span><input type="number" id="m-cols" data-m-grid="cols" min="2" max="12" step="1"></label>
+            <label class="field"><span>Punten / kolom</span><input type="number" id="m-rows" data-m-grid="rows" min="2" max="12" step="1"></label>
+            <label class="field"><span>Tussen punten</span>
+              <select id="m-interp" data-m-prop="interpolation" title="Hoe het raster tussen de punten buigt">
+                <option value="smooth">Vloeiend</option>
+                <option value="linear">Lineair</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <button type="button" data-m-act="flatten" title="Binnenste rasterpunten terug naar het zuivere perspectief van de vier hoeken">Recht trekken</button>
+            <button type="button" data-m-act="fitFrame" title="Hoeken op de hoeken van het beamerbeeld zetten">Beeldvullend</button>
+          </div>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="m-visible" data-m-prop="visible"><span>Zichtbaar</span></label>
+            <label class="check"><input type="checkbox" id="m-locked" data-m-prop="locked"><span>Vergrendeld</span></label>
+          </div>
+          <details class="sub">
+            <summary>Bijsnijden (een deel van het beeld tonen)</summary>
+            <div class="grid4">
+              <label class="field"><span>Links</span><input type="number" data-m-crop="x" min="0" max="99" step="0.5"><em>%</em></label>
+              <label class="field"><span>Boven</span><input type="number" data-m-crop="y" min="0" max="99" step="0.5"><em>%</em></label>
+              <label class="field"><span>Breedte</span><input type="number" data-m-crop="w" min="1" max="100" step="0.5"><em>%</em></label>
+              <label class="field"><span>Hoogte</span><input type="number" data-m-crop="h" min="1" max="100" step="0.5"><em>%</em></label>
+            </div>
+            <div class="row"><button type="button" data-m-act="resetCrop" data-m-needs-sel>Hele beeld tonen</button></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 4. Video ------------------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">4</span> Video</h2>
+        <div class="row">
+          <button type="button" id="m-play" data-m-act="togglePlay">⏸ Pauzeer alle video's</button>
+          <button type="button" id="m-restart" data-m-act="restartVideos" title="Alle video's tegelijk terug naar het begin (weer synchroon)">⏮ Synchroon herstarten</button>
+        </div>
+        <div class="row">
+          <button type="button" id="m-mute" data-m-act="toggleMute">🔇 Geluid: uit</button>
+        </div>
+        <p id="m-video-status" class="hint"></p>
+        <p class="hint">Video's herhalen automatisch en starten zonder geluid (browserregel). Afspelen en pauzeren geldt voor alle video's tegelijk; hetzelfde bestand op meerdere vlakken loopt beeld voor beeld gelijk.</p>
+      </section>
+
+      <!-- 5. Display ----------------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">5</span> Weergave</h2>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="m-disp-outlines" data-m-disp="showOutlines"><span>Randlijnen</span></label>
+          <label class="check"><input type="checkbox" id="m-disp-diagonals" data-m-disp="showDiagonals"><span>Diagonaal kruis</span></label>
+          <label class="check"><input type="checkbox" id="m-disp-grid" data-m-disp="showGridLines"><span>Rasterlijnen</span></label>
+          <label class="check"><input type="checkbox" id="m-disp-labels" data-m-disp="showLabels"><span>Namen en nummers</span></label>
+          <label class="check"><input type="checkbox" id="m-disp-snap" data-m-disp="snap"><span>Magnetisch uitlijnen</span></label>
+          <label class="check"><input type="checkbox" id="m-disp-hud" data-m-disp="showHud"><span>Statusregel</span></label>
+        </div>
+        <div class="grid2">
+          <label class="field"><span>Lijnkleur</span><input type="color" id="m-disp-color" data-m-disp="outlineColor"></label>
+          <label class="field"><span>Selectiekleur</span><input type="color" id="m-disp-selcolor" data-m-disp="selectedColor"></label>
+        </div>
+        <p class="hint">Randlijnen, kruis en hendels zijn hulplijnen voor het uitlijnen: met <kbd>H</kbd> verdwijnen ze allemaal en worden alleen de beelden geprojecteerd.</p>
+      </section>
+
+      <!-- 6. Save ------------------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">6</span> Opslaan</h2>
+        <div class="row">
+          <button type="button" id="m-save" data-m-act="save">💾 Sla mapping op</button>
+          <button type="button" id="m-load" data-m-act="load">⟲ Laad mapping</button>
+        </div>
+        <p class="hint" id="m-saved-info"></p>
+        <div class="row">
+          <button type="button" id="m-download" data-m-act="download">Download project .json</button>
+          <label class="file-btn small"><input type="file" id="m-import-file" data-m-file="import" accept=".json,application/json"><span>Importeer .json</span></label>
+        </div>
+        <p class="hint">Het projectbestand bevat de 2D-mapping én de 3D-kalibratie. Video's en afbeeldingen zitten er niet in: die blijven in deze browser bewaard; op een andere computer koppel je ze opnieuw.</p>
+        <div class="row"><button type="button" id="m-reset" data-m-act="reset">Nieuwe mapping</button></div>
+      </section>
+
+      <!-- ================================================================ 3D BLENDER CALIBRATOR -->
+
       <!-- 2. Object ----------------------------------------------------------- -->
-      <section>
+      <section data-mode="3d">
         <h2><span class="step">2</span> Object</h2>
         <div class="seg" role="group" aria-label="Objecttype">
           <button type="button" id="kind-box" data-kind="box">Doos / balk</button>
@@ -115,7 +244,7 @@
       </section>
 
       <!-- 3. Anchors ----------------------------------------------------------- -->
-      <section>
+      <section data-mode="3d">
         <h2><span class="step">3</span> Ankers</h2>
         <p class="hint">Sleep elk anker naar de bijbehorende fysieke hoek. <kbd>←↑↓→</kbd> = 1 px, <kbd>Shift</kbd>+pijl = 10 px. Minimaal 6 ankers op meerdere vlakken voor FOV en lens shift.</p>
         <p id="anchor-summary" class="anchor-summary"></p>
@@ -140,7 +269,7 @@
       </section>
 
       <!-- 4. Calibration ------------------------------------------------------ -->
-      <section>
+      <section data-mode="3d">
         <h2><span class="step">4</span> Kalibratie <small>OpenCV solvePnP</small></h2>
         <label class="field"><span>Brandpunt / FOV</span>
           <select id="solver-focal">
@@ -172,7 +301,7 @@
       </section>
 
       <!-- 5. Display ------------------------------------------------------------ -->
-      <section>
+      <section data-mode="3d">
         <h2><span class="step">5</span> Weergave</h2>
         <div class="grid2">
           <label class="field"><span>Lijnkleur</span><input type="color" id="disp-line-color"></label>
@@ -206,7 +335,7 @@
       </section>
 
       <!-- 6. Save & export ------------------------------------------------------ -->
-      <section>
+      <section data-mode="3d">
         <h2><span class="step">6</span> Opslaan &amp; export</h2>
         <div class="row">
           <button type="button" id="btn-save">💾 Sla kalibratie op (JSON)</button>
@@ -235,27 +364,34 @@
       <section>
         <details class="sub">
           <summary>Sneltoetsen</summary>
-          <table id="shortcuts" class="shortcuts"></table>
+          <table id="shortcuts" class="shortcuts" data-mode="3d"></table>
+          <table id="m-shortcuts" class="shortcuts" data-mode="2d"></table>
         </details>
       </section>
-      <footer class="panel-foot">Alles draait lokaal in je browser · Three.js · OpenCV.js</footer>
+      <footer class="panel-foot">Alles draait lokaal in je browser · Three.js · WebGL<span data-mode="3d"> · OpenCV.js</span></footer>
     </aside>
 
     <!-- ================================================================ stage -->
     <main id="stage">
       <div id="frame">
-        <canvas id="gl"></canvas>
-        <canvas id="overlay" tabindex="0" aria-label="Projectiebeeld met kalibratie-ankers"></canvas>
+        <canvas id="gl" data-mode="3d"></canvas>
+        <canvas id="gl2d" data-mode="2d"></canvas>
+        <canvas id="overlay" tabindex="0" aria-label="Projectiebeeld met hendels en ankers"></canvas>
       </div>
 
       <!-- floating panel (Beamer Mode) -->
       <div id="floating" class="floating" role="dialog" aria-label="Beamer bediening">
         <div class="fp-head" id="fp-head">
           <span>Beamer Mode</span>
-          <span id="fp-rms" class="fp-rms"></span>
-          <button type="button" id="fp-hide" class="icon" title="Verbergen (H)">✕</button>
+          <span id="fp-rms" class="fp-rms" data-mode="3d"></span>
+          <span id="fp-mstatus" class="fp-rms" data-mode="2d"></span>
+          <button type="button" id="fp-hide" class="icon" title="Interface en controlepunten verbergen (H)">✕</button>
         </div>
-        <div class="fp-body">
+        <div class="mode-tabs fp-tabs" role="tablist" aria-label="Modus">
+          <button type="button" role="tab" data-mode-tab="2d">2D Video Mapper</button>
+          <button type="button" role="tab" data-mode-tab="3d">3D Blender Calibrator</button>
+        </div>
+        <div class="fp-body" data-mode="3d">
           <div id="fp-anchor" class="fp-anchor">Geen anker geselecteerd</div>
           <div class="fp-pad">
             <button type="button" data-nudge="0,-1" title="1 px omhoog">↑</button>
@@ -279,6 +415,68 @@
             <button type="button" id="fp-exit" title="F / Esc">Exit</button>
           </div>
           <p class="fp-hint"><kbd>H</kbd> verbergen · <kbd>Tab</kbd> volgend anker · pijlen 1 px</p>
+        </div>
+        <div class="fp-body" data-mode="2d">
+          <div class="fp-row">
+            <button type="button" class="fp-narrow" data-m-act="prevSurface" title="Vorig vlak (PageUp)">◀</button>
+            <select id="fp-surface" data-m-select="surface" aria-label="Vlak"></select>
+            <button type="button" class="fp-narrow" data-m-act="nextSurface" title="Volgend vlak (PageDown)">▶</button>
+          </div>
+          <div id="fp-point" class="fp-anchor">Geen vlak geselecteerd</div>
+          <div class="fp-pad">
+            <button type="button" data-m-nudge="0,-1" title="1 px omhoog (Shift+klik: 10 px)">↑</button>
+            <button type="button" data-m-nudge="-1,0" title="1 px links (Shift+klik: 10 px)">←</button>
+            <button type="button" data-m-nudge="1,0" title="1 px rechts (Shift+klik: 10 px)">→</button>
+            <button type="button" data-m-nudge="0,1" title="1 px omlaag (Shift+klik: 10 px)">↓</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" data-m-act="prevPoint" title="Vorig punt (Shift+Tab)">◀ punt</button>
+            <button type="button" data-m-act="nextPoint" title="Volgend punt (Tab)">punt ▶</button>
+            <button type="button" data-m-act="selectWhole" title="Heel vlak selecteren (Esc)">Heel vlak</button>
+          </div>
+          <div class="fp-row">
+            <button type="button" id="fp-add-quad" data-m-act="addQuad" title="Add Quad (N)">+ Quad</button>
+            <button type="button" id="fp-add-grid" data-m-act="addGrid" title="Add 3x3 Grid (G)">+ 3×3</button>
+            <button type="button" data-m-act="duplicate" title="Dupliceren (Ctrl+D)">⧉</button>
+            <button type="button" data-m-act="bringForward" title="Bring Forward">▲</button>
+            <button type="button" data-m-act="sendBackward" title="Send Backward">▼</button>
+            <button type="button" data-m-act="remove" title="Verwijderen (Delete)">✕</button>
+          </div>
+          <select class="fp-select" data-m-source aria-label="Beeld van dit vlak"></select>
+          <div class="fp-row">
+            <label class="file-btn small" title="Video of afbeelding uploaden voor dit vlak"><input type="file" data-m-file="add"><span>⇪ Media</span></label>
+            <button type="button" data-m-act="togglePlay" data-short>⏸</button>
+            <button type="button" data-m-act="restartVideos" title="Alle video's synchroon herstarten">⏮</button>
+            <button type="button" data-m-act="toggleMute" data-short>🔇</button>
+            <button type="button" data-m-act="toggleDiagonals" title="Diagonaal kruis aan/uit">╳</button>
+          </div>
+          <details class="fp-more">
+            <summary>Meer</summary>
+            <label class="fp-field"><span>Dekking <output data-m-out="opacity"></output></span><input type="range" data-m-prop="opacity" min="0" max="1" step="0.01"></label>
+            <label class="fp-field"><span>Zachte rand <output data-m-out="feather"></output></span><input type="range" data-m-prop="feather" min="0" max="0.5" step="0.005"></label>
+            <div class="fp-row">
+              <button type="button" data-m-act="flipX" data-m-needs-sel title="Horizontaal spiegelen">⇋</button>
+              <button type="button" data-m-act="flipY" data-m-needs-sel title="Verticaal spiegelen">⇵</button>
+              <button type="button" data-m-act="rotate" data-m-needs-sel title="90° draaien">⟳ 0°</button>
+            </div>
+            <div class="fp-row fp-gridrow">
+              <span>Raster</span>
+              <input type="number" data-m-grid="cols" min="2" max="12" step="1" aria-label="Punten per rij">
+              <span>×</span>
+              <input type="number" data-m-grid="rows" min="2" max="12" step="1" aria-label="Punten per kolom">
+            </div>
+            <div class="fp-row">
+              <label class="check"><input type="checkbox" data-m-prop="visible"><span>Zichtbaar</span></label>
+              <label class="check"><input type="checkbox" data-m-prop="locked"><span>Vergrendeld</span></label>
+            </div>
+          </details>
+          <div class="fp-row">
+            <button type="button" data-app="undo" title="Ctrl+Z">↶</button>
+            <button type="button" data-app="redo" title="Ctrl+Shift+Z">↷</button>
+            <button type="button" data-app="save" title="Ctrl+S">Opslaan</button>
+            <button type="button" data-app="exit" title="F / Esc">Exit</button>
+          </div>
+          <p class="fp-hint"><kbd>H</kbd> alles verbergen · <kbd>Tab</kbd> volgend punt · pijlen 1 px, <kbd>Shift</kbd> 10 px</p>
         </div>
       </div>
       <div id="toasts" class="toasts" aria-live="polite"></div>

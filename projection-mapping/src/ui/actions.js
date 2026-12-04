@@ -23,8 +23,10 @@ const snapUv = (uv, w, h) => clampUv([snapToPixelCenter(uv[0]), snapToPixelCente
  * @param {import('../model/modelRuntime.js').ModelRuntime} deps.runtime
  * @param {import('../calibration/calibrationService.js').CalibrationService} deps.service
  * @param {(msg:string, opts?:object)=>void} deps.toast
+ * @param {{getMapperDoc:()=>object, applyMapperDoc:(doc:object)=>void}} [deps.project]
+ *        access to the 2D mapping, which travels in the same JSON project file
  */
-export function createActions({ store, runtime, service, toast }) {
+export function createActions({ store, runtime, service, toast, project = null }) {
   const find = (d, id) => d.anchors.find((a) => a.id === id);
 
   /** Projected position of an anchor with the current camera: [u, v, depth]. */
@@ -221,7 +223,7 @@ export function createActions({ store, runtime, service, toast }) {
         d.projector = { width: w, height: h };
         d.solution = null;
       });
-      toast(`Beamer-resolutie: ${w} × ${h} px (ankers meegeschaald).`);
+      toast(`Beamer-resolutie: ${w} × ${h} px (ankers en 2D-vlakken meegeschaald).`);
     },
     setBox(patch) {
       const box = { ...store.doc.model.box, ...patch };
@@ -414,21 +416,31 @@ export function createActions({ store, runtime, service, toast }) {
       store.updateUi({ selectedId: null });
       toast(`Kalibratie geladen (opgeslagen ${new Date(saved.savedAt).toLocaleString('nl-NL')}).`, { kind: 'ok' });
     },
+    /** Project file: the 3D calibration and the 2D mapping together. */
     downloadJson() {
-      const json = serializeCalibration(store.doc, store.doc.model.kind === 'custom' ? runtime.file : null);
+      const mapper = project ? project.getMapperDoc() : null;
+      const json = serializeCalibration(store.doc, store.doc.model.kind === 'custom' ? runtime.file : null, mapper);
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      downloadText(`kalibratie_${stamp}.json`, json);
+      downloadText(`projection-mapping_${stamp}.json`, json);
     },
     async importJson(file) {
       try {
-        const { doc, modelFile } = parseCalibrationJson(await file.text());
+        const { doc, modelFile, mapper } = parseCalibrationJson(await file.text());
         if (modelFile) await runtime.loadFile(modelFile);
-        if (doc.model.kind === 'custom' && !runtime.hasCustom) {
-          toast('Dit bestand verwijst naar een 3D-model dat niet is meegeleverd — upload het model opnieuw.', { kind: 'warn' });
+        const parts = [];
+        if (doc) {
+          if (doc.model.kind === 'custom' && !runtime.hasCustom) {
+            toast('Dit bestand verwijst naar een 3D-model dat niet is meegeleverd — upload het model opnieuw.', { kind: 'warn' });
+          }
+          store.replaceDoc(doc);
+          store.updateUi({ selectedId: null });
+          parts.push('3D-kalibratie');
         }
-        store.replaceDoc(doc);
-        store.updateUi({ selectedId: null });
-        toast(`Kalibratie geïmporteerd uit ${file.name}.`, { kind: 'ok' });
+        if (mapper && project) {
+          project.applyMapperDoc(mapper);
+          parts.push(`2D-mapping (${mapper.surfaces.length} ${mapper.surfaces.length === 1 ? 'vlak' : 'vlakken'})`);
+        }
+        toast(`${parts.join(' + ')} geïmporteerd uit ${file.name}.`, { kind: 'ok' });
       } catch (err) {
         toast(err.message || String(err), { kind: 'error' });
       }

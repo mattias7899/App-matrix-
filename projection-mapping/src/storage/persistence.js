@@ -1,17 +1,24 @@
 /**
- * persistence.js — saving and loading calibrations.
+ * persistence.js — saving and loading the 3D calibration and the 2D mapping.
  *
+ * The two modes keep separate documents (each with its own undo history), stored side by side:
  *  - autosave : every change is written to localStorage (debounced) and restored on reload, so
- *               anchors are never lost by an accidental refresh;
- *  - "Sla kalibratie op (JSON)" / "Laad kalibratie": an explicit save slot in localStorage;
- *  - JSON download / import for backups and moving a calibration to another computer
- *    (an uploaded 3D model is embedded as base64 so the file is self-contained).
+ *               anchors and surfaces are never lost by an accidental refresh;
+ *  - explicit save slot per mode: "Sla kalibratie op" / "Laad kalibratie" (3D) and
+ *    "Sla mapping op" / "Laad mapping" (2D);
+ *  - JSON download / import (a project file with BOTH documents) for backups and for moving a
+ *    setup to another computer. An uploaded 3D model is embedded as base64; images and videos of
+ *    the 2D mapper are only referenced (they stay in IndexedDB, see mediaStore.js).
  */
 
 import { normalizeDoc, APP_VERSION } from '../core/defaults.js';
+import { normalizeMapperDoc } from '../mapper/surfaces.js';
 
 const AUTOSAVE_KEY = 'pmc.autosave.v1';
 const SAVED_KEY = 'pmc.saved.v1';
+const MAPPER_AUTOSAVE_KEY = 'pmc.mapper.autosave.v1';
+const MAPPER_SAVED_KEY = 'pmc.mapper.saved.v1';
+const MODE_KEY = 'pmc.mode.v1';
 
 function storage() {
   try {
@@ -79,22 +86,96 @@ export function savedCalibrationInfo() {
   return data && data.savedAt ? { savedAt: data.savedAt } : null;
 }
 
+/* ------------------------------------------------------------------ 2D mapper */
+
+export function writeMapperAutosave(doc) {
+  try {
+    writeKey(MAPPER_AUTOSAVE_KEY, { savedAt: new Date().toISOString(), appVersion: APP_VERSION, doc });
+    return true;
+  } catch (err) {
+    console.warn('[autosave] 2D mapping failed:', err);
+    return false;
+  }
+}
+
+/** @returns {{doc:object, savedAt:string}|null} */
+export function readMapperAutosave() {
+  const data = readKey(MAPPER_AUTOSAVE_KEY);
+  if (!data || !data.doc) return null;
+  try {
+    return { doc: normalizeMapperDoc(data.doc), savedAt: data.savedAt };
+  } catch {
+    return null;
+  }
+}
+
+/** Explicit save ("Sla mapping op"). */
+export function saveMapping(doc) {
+  const savedAt = new Date().toISOString();
+  writeKey(MAPPER_SAVED_KEY, { savedAt, appVersion: APP_VERSION, doc });
+  return savedAt;
+}
+
+/** Explicit load ("Laad mapping"). @returns {{doc:object, savedAt:string}|null} */
+export function loadMapping() {
+  const data = readKey(MAPPER_SAVED_KEY);
+  if (!data || !data.doc) return null;
+  return { doc: normalizeMapperDoc(data.doc), savedAt: data.savedAt };
+}
+
+export function savedMappingInfo() {
+  const data = readKey(MAPPER_SAVED_KEY);
+  return data && data.savedAt ? { savedAt: data.savedAt } : null;
+}
+
+/** Media ids referenced by the stored 2D documents (autosave + save slot): kept in IndexedDB. */
+export function storedMediaIds() {
+  const ids = new Set();
+  for (const key of [MAPPER_AUTOSAVE_KEY, MAPPER_SAVED_KEY]) {
+    const data = readKey(key);
+    const media = data && data.doc && Array.isArray(data.doc.media) ? data.doc.media : [];
+    media.forEach((m) => m && typeof m.id === 'string' && ids.add(m.id));
+  }
+  return ids;
+}
+
+/** Last used mode ('2d' | '3d'), or null on a first visit. */
+export function readMode() {
+  const ls = storage();
+  const v = ls ? ls.getItem(MODE_KEY) : null;
+  return v === '2d' || v === '3d' ? v : null;
+}
+
+export function writeMode(mode) {
+  try {
+    storage()?.setItem(MODE_KEY, mode);
+  } catch {
+    /* ignore */
+  }
+}
+
 /* ------------------------------------------------------------------ JSON files */
 
 /**
- * Serialises the doc (+ optional model file) to a JSON string.
+ * Serialises the project to a JSON string: the 3D calibration (+ optional model file) and,
+ * when given, the 2D mapping.
  * @param {object} doc
  * @param {{name:string, data:ArrayBuffer}|null} modelFile
+ * @param {object|null} [mapper]  2D mapper document
  */
-export function serializeCalibration(doc, modelFile = null) {
+export function serializeCalibration(doc, modelFile = null, mapper = null) {
   const out = { exportedAt: new Date().toISOString(), appVersion: APP_VERSION, doc };
+  if (mapper) out.mapper = mapper;
   if (modelFile && modelFile.data && modelFile.data.byteLength <= 25 * 1024 * 1024) {
     out.modelFile = { name: modelFile.name, base64: arrayBufferToBase64(modelFile.data) };
   }
   return JSON.stringify(out, null, 2);
 }
 
-/** Parses a JSON calibration file. @returns {{doc:object, modelFile:{name, data}|null}} */
+/**
+ * Parses a project / calibration JSON file (also the older 3D-only files).
+ * @returns {{doc:object|null, modelFile:{name, data}|null, mapper:object|null}}
+ */
 export function parseCalibrationJson(text) {
   let data;
   try {
@@ -102,12 +183,15 @@ export function parseCalibrationJson(text) {
   } catch {
     throw new Error('Het bestand is geen geldige JSON.');
   }
-  const doc = normalizeDoc(data.doc || data);
+  if (!data || typeof data !== 'object') throw new Error('Geen geldig kalibratiebestand.');
+  const mapper = data.mapper ? normalizeMapperDoc(data.mapper) : null;
+  // a file with only a 2D mapping leaves the 3D calibration alone
+  const doc = data.doc ? normalizeDoc(data.doc) : mapper ? null : normalizeDoc(data);
   const modelFile =
     data.modelFile && typeof data.modelFile.base64 === 'string'
       ? { name: String(data.modelFile.name || 'model'), data: base64ToArrayBuffer(data.modelFile.base64) }
       : null;
-  return { doc, modelFile };
+  return { doc, modelFile, mapper };
 }
 
 /** Starts a browser download of a text file. */
