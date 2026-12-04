@@ -201,6 +201,19 @@
         <div class="row"><button type="button" id="m-reset" data-m-act="reset">Nieuwe mapping</button></div>
       </section>
 
+      <!-- 7. Export ----------------------------------------------------------- -->
+      <section data-mode="2d">
+        <h2><span class="step">7</span> Export <small>sjabloon · After Effects · Blender</small></h2>
+        <div class="row">
+          <button type="button" id="m-export-template" data-m-act="exportTemplate" title="PNG op beamerresolutie: het beamerbeeld met de omtrek, naam, maat en hoeknummers van elk vlak">⬇ Sjabloon (.png)</button>
+        </div>
+        <div class="row">
+          <button type="button" id="m-export-ae" class="primary" data-m-act="exportAfterEffects" title="ZIP met een After Effects-script (.jsx), het sjabloon en alle media">⬇ After Effects (.zip)</button>
+          <button type="button" id="m-export-blender" class="primary" data-m-act="exportBlender" title="ZIP met een Blender-script (.py), het sjabloon en alle media">⬇ Blender (.zip)</button>
+        </div>
+        <p class="hint">Het <b>sjabloon</b> is het beamerbeeld met per vlak de omtrek, de naam, de maat van de inhoud in pixels en de hoeknummers (1 = linksboven, 2 = rechtsboven, 3 = rechtsonder, 4 = linksonder van het beeld): zo zie je waar elke animatie komt. De ZIP's bouwen de mapping na in After Effects (<i>Bestand ▸ Scripts ▸ Scriptbestand uitvoeren</i>) of Blender (<i>Scripting ▸ Open ▸ Run Script</i>), met per vlak een plek voor je animatie.</p>
+      </section>
+
       <!-- ================================================================ 3D BLENDER CALIBRATOR -->
 
       <!-- 2. Object ----------------------------------------------------------- -->

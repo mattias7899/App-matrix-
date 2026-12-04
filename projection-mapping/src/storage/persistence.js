@@ -196,7 +196,11 @@ export function parseCalibrationJson(text) {
 
 /** Starts a browser download of a text file. */
 export function downloadText(filename, text, mime = 'application/json') {
-  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  downloadBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }));
+}
+
+/** Offers a Blob as a download (PNG, ZIP …). */
+export function downloadBlob(filename, blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -204,7 +208,7 @@ export function downloadText(filename, text, mime = 'application/json') {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  setTimeout(() => URL.revokeObjectURL(url), 60000); // big packages take a moment to be saved
 }
 
 export function arrayBufferToBase64(buffer) {

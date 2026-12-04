@@ -63,6 +63,7 @@ export class MapperPanel {
    * @param {ReturnType<import('./appActions.js').createAppActions>} deps.app
    * @param {import('../mapper/mediaLibrary.js').MediaLibrary} deps.media
    * @param {import('./beamerMode.js').BeamerMode} deps.beamer
+   * @param {ReturnType<import('./mapperExport.js').createMapperExport>} deps.exporter
    */
   constructor(deps) {
     Object.assign(this, deps);
@@ -112,6 +113,9 @@ export class MapperPanel {
       save: () => m.saveLocal(),
       load: () => m.loadLocal(),
       download: () => this.actions.downloadJson(),
+      exportTemplate: () => this.exporter.exportTemplate(),
+      exportAfterEffects: () => this.exporter.exportAfterEffects(),
+      exportBlender: () => this.exporter.exportBlender(),
       reset: () => {
         if (window.confirm('Alle 2D-vlakken verwijderen en met één nieuw vlak beginnen?\n(Ctrl+Z maakt dit ongedaan.)')) m.reset();
       },
@@ -459,6 +463,7 @@ export class MapperPanel {
     const busy = $('m-busy');
     busy.hidden = !ui.busy;
     setText(busy, ui.busy || '');
+    for (const b of this.all('button[data-m-act^="export"]')) b.disabled = !!ui.busy;
   }
 
   /** Floating panel (Beamer Mode): surface picker, point read-out, undo state. */

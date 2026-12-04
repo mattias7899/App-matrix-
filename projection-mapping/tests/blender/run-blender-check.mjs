@@ -4,7 +4,10 @@
  * 1. builds synthetic beamer scenarios, solves them with the real calibration engine (OpenCV.js);
  * 2. generates the Blender script exactly like the app does;
  * 3. runs it in real Blender (bpy) and verifies — with Blender's own camera maths — that every
- *    anchor lands on the same pixel as in the web app, plus geometry/idempotency checks.
+ *    anchor lands on the same pixel as in the web app, plus geometry/idempotency checks;
+ * 4. 2D video mapper: builds a 2D export (mapperCase.mjs), lets Blender build and render it and
+ *    compares the beamer image with the colours the app shows at witness points (pictures with
+ *    crop / mirror / rotation, bent grid, soft edge, transparency, hidden surface, looping video).
  *
  * Blender interpreters: set BLENDER_PYTHONS to a ':'-separated list of Python executables that
  * can `import bpy` (pip install bpy), and/or have `blender` on the PATH (runs with -b --python).
@@ -23,6 +26,7 @@ import { projectPoints } from '../../src/calibration/pinhole.js';
 import { boxMesh, boxBounds } from '../../src/model/boxModel.js';
 import { generateBlenderScript, DEFAULT_EXPORT_OPTIONS } from '../../src/export/blenderExport.js';
 import { blenderCameraFromOpenCV, appToBlender } from '../../src/export/cameraConversion.js';
+import { buildMapperCase } from './mapperCase.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-blender-'));
@@ -125,11 +129,11 @@ const cases = [
 
 const runners = [];
 for (const py of (process.env.BLENDER_PYTHONS || '').split(':').filter(Boolean)) {
-  runners.push({ label: py, cmd: py, args: (s, e) => [path.join(here, 'verify_export.py'), s, e] });
+  runners.push({ label: py, cmd: py, args: (s, e, v = 'verify_export.py') => [path.join(here, v), s, e] });
 }
 const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['blender'], { encoding: 'utf8' });
 if (which.status === 0) {
-  runners.push({ label: 'blender', cmd: 'blender', args: (s, e) => ['-b', '--factory-startup', '--python', path.join(here, 'verify_export.py'), '--', s, e] });
+  runners.push({ label: 'blender', cmd: 'blender', args: (s, e, v = 'verify_export.py') => ['-b', '--factory-startup', '--python', path.join(here, v), '--', s, e] });
 }
 if (!runners.length) {
   console.error('No Blender found: set BLENDER_PYTHONS or put `blender` on the PATH.');
@@ -155,6 +159,20 @@ for (const runner of runners) {
       console.log(report ? report.failures : '', (r.stderr || '').slice(-3000), (r.stdout || '').slice(-3000));
     }
   }
+}
+const mapperCase = buildMapperCase(outDir);
+for (const runner of runners) {
+  const c = mapperCase;
+  const r = spawnSync(runner.cmd, runner.args(c.dir, c.expectedPath, 'verify_mapper_export.py'), { encoding: 'utf8', timeout: 600000 });
+  const reportLine = (r.stdout || '').split('\n').find((l) => l.startsWith('REPORT '));
+  const report = reportLine ? JSON.parse(reportLine.slice(7)) : null;
+  const ok = r.status === 0 && report && report.failures.length === 0;
+  if (!ok) failed++;
+  console.log(
+    `${ok ? 'PASS' : 'FAIL'}  Blender ${report ? report.blender : '?'}  ${c.name.padEnd(22)}` +
+      (report ? `  ${report.witnesses} witness pixels in frames ${report.frames.join(',')}, largest accepted difference ${report.worst_ok_difference}/255, camera ${report.camera_error_px.toExponential(1)} px` : ''),
+  );
+  if (!ok) console.log(report ? report.failures : '', (r.stderr || '').slice(-3000), (r.stdout || '').slice(-3000));
 }
 console.log(`\nScripts and expectations: ${outDir}`);
 process.exit(failed ? 1 : 0);

@@ -6,6 +6,7 @@ Een webapp die volledig lokaal in je browser draait, met twee modi. Je kiest ze 
   Met corner-pinning en mesh-warping trek je ze precies over de echte oppervlakken.
   WebGL vervormt het beeld met **echt perspectief** (een homografie).
   Je krijgt dus geen knik langs de diagonaal, zoals bij gewone (affiene) texture-mapping.
+  De mapping exporteer je als **sjabloon** (PNG met de plek van elk vlak) of als kant-en-klaar project voor **After Effects** of **Blender**.
 - **3D Blender Calibrator (modus 2).** Lijn een 3D-wireframe uit met een echt object.
   De app berekent met **OpenCV.js `solvePnP`** de positie, rotatie, lenshoek (FOV) en lens shift van de beamer.
   Daarna exporteer je alles als kant-en-klaar **Blender Python-script** met dezelfde camera.
@@ -120,6 +121,35 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 6. **Opslaan** (stap 6). De app bewaart elke wijziging automatisch.
    - **Sla mapping op** en **Laad mapping** gebruiken een eigen plek in de browser (localStorage), los van de 3D-kalibratie.
    - **Download project .json** bevat de 2D-mapping én de 3D-kalibratie. **Importeer .json** zet beide terug.
+7. **Exporteren** (stap 7). Alles wordt in de browser gemaakt; er gaat niets naar internet.
+   - **Sjabloon (.png)**: het beamerbeeld op ware grootte (bijv. 1920 × 1080 px).
+     Per vlak zie je de omtrek, de naam, de **maat van de inhoud in pixels** en de hoeknummers 1–4
+     (1 linksboven, 2 rechtsboven, 3 rechtsonder, 4 linksonder van het beeld).
+     Zo zie je precies waar je animatie op komt, en op welke maat je haar maakt.
+   - **After Effects (.zip)**: een script (`.jsx`), een map `bestanden/` met je eigen video's en afbeeldingen
+     (ongewijzigd), de testbeelden, het sjabloon en het beamerbeeld, en een `LEESMIJ.txt`.
+     Pak de ZIP uit en kies in After Effects *Bestand > Scripts > Scriptbestand uitvoeren…* (*File > Scripts > Run Script File…*).
+     Je krijgt:
+     - de compositie **Beamer 1920x1080**: die render je en speel je schermvullend af op de beamer;
+     - per vlak een compositie **… - inhoud** op de maat van dat vlak. Zet je animatie daarin;
+       ze komt vanzelf vervormd op de juiste plek in de beamercompositie;
+     - het sjabloon als hulplaag (wordt niet gerenderd) en het beamerbeeld van de app als uitgeschakelde referentielaag.
+
+     Een quad krijgt een **Corner Pin** die precies gelijk is aan het perspectief in de app.
+     Een raster kan After Effects niet via een script nabouwen (de *Mesh Warp* is niet scriptbaar).
+     Het script deelt het daarom op in cellen met elk een eigen Corner Pin, tot op ongeveer 1 px.
+     Een sterk gebogen raster krijgt hooguit 300 cellen; de afwijking die dan overblijft staat in de melding en in `LEESMIJ.txt`.
+     Dekking, zachte rand (masker met feather), spiegelen, draaien, bijsnijden, laagvolgorde, verborgen vlakken en herhalende video's gaan mee.
+   - **Blender (.zip)**: een script (`.py`) met dezelfde map `bestanden/`.
+     *Scripting > Open > Run Script* (Blender 4.2 of nieuwer) maakt de scene **PM_2D_Mapping**:
+     - een orthografische camera die precies het beamerbeeld ziet (1 px = 1 mm);
+     - per vlak een mesh met het beeld vervormd zoals in de app (UV-map *Beeld*, tot op 0,1 px);
+     - het sjabloon als achtergrond in de cameraweergave;
+     - de beeldsnelheid en lengte van de (langste) video, en kleuren die ongewijzigd blijven (view transform *Standard*).
+
+     Gebruik de UV-map *Beeld* in je eigen materiaal of vervang de afbeelding in het materiaal *PM2D …*. Renderen geeft het beamerbeeld.
+
+   > De **3D-export** (modus 2) laat het object al door de camera van de beamer zien: het script zet alle 3D-weergaven in Blender meteen in de cameraweergave, zodat je het model ziet zoals het geprojecteerd wordt.
 
 > **Video's en afbeeldingen** bewaart de app in de browser zelf (IndexedDB), zodat ze na herladen terug zijn.
 > Het JSON-bestand verwijst er alleen naar (naam, type, afmetingen en duur) en blijft daardoor klein.
@@ -129,6 +159,8 @@ De app opent in de **2D Video Mapper**. Daarna onthoudt hij de laatst gebruikte 
 ![De 2D Video Mapper met vier vlakken: twee met een afbeelding (een quad en een gebogen raster) en twee met een video](docs/2d-mapper.png)
 
 ![Beamer Mode in de 2D-modus: 1:1 op de beamer, met het zwevende paneel (H verbergt alles behalve de beelden)](docs/2d-beamer-mode.png)
+
+![Het sjabloon van dezelfde mapping: per vlak de omtrek, de naam, de maat van de inhoud en de hoeknummers 1–4, over het beamerbeeld](docs/2d-sjabloon.png)
 
 ### Sneltoetsen (2D)
 
@@ -234,6 +266,9 @@ Speel je dat beeld fullscreen af via de beamer, dan valt het precies op het obje
 - **Een quad is exact voor elk vlak oppervlak.** Een muur, paneel of scherm heeft dus genoeg aan vier punten.
   Gebruik een raster alleen waar het oppervlak echt buigt, en dan met zo weinig punten als nodig.
 - **Video's synchroon:** clips van gelijke lengte blijven gelijk lopen. Lopen ze na pauzeren of wisselen uit elkaar, gebruik dan *Synchroon herstarten*.
+- **Animatie maken in After Effects of Blender?** Lijn eerst alles uit met testbeelden en exporteer dan.
+  Maak je animatie op de maat die het sjabloon per vlak noemt; dan wordt ze niet geschaald.
+  Na een nieuwe uitlijning exporteer je opnieuw: je animaties zet je terug in de nieuwe *… - inhoud*-composities.
 
 ### 3D-kalibratie
 
@@ -285,6 +320,18 @@ Speel je dat beeld fullscreen af via de beamer, dan valt het precies op het obje
   - Afspelen en pauzeren gelden voor alle video's tegelijk.
   - In de 3D-modus pauzeren alle video's.
   - Er wordt alleen opnieuw getekend als er iets verandert of beweegt.
+- **Export (sjabloon, After Effects, Blender).**
+  - Spiegelen, draaien en bijsnijden zijn één matrix van vlak naar beeld.
+    Die wordt in After Effects de transformatie van de beeldlaag en in Blender de UV-map *Beeld*.
+  - **After Effects:** een Corner Pin is een homografie en geeft een quad dus exact weer.
+    Een raster wordt in rijen en kolommen opgedeeld tot elke cel binnen de tolerantie blijft;
+    doordat de deling over hele rijen en kolommen loopt, sluiten de cellen naadloos aan (overvloeimodus *Alpha toevoegen*).
+    Het script is gewoon ExtendScript (ES3, alleen ASCII) en werkt dus ook in oudere versies.
+  - **Blender:** het mesh volgt de vervorming tot op 0,1 px. Blender mengt lineair, de browser in beeldwaarden;
+    daarom wordt de alfa (dekking, zachte rand) gecorrigeerd (alfa^2,2). Een zachte rand of een half doorzichtig vlak
+    op zwart ziet er dan net zo uit als in de browser; valt zo'n vlak over een ander vlak, dan kan de overgang iets afwijken.
+    Het script mag vaker draaien: het bouwt zijn eigen scene opnieuw op.
+  - De ZIP-bestanden worden in de browser gemaakt (zonder compressie; video's en PNG's zijn al gecomprimeerd).
 
 ### Coördinatenstelsels (3D)
 
@@ -333,7 +380,10 @@ projection-mapping/
 │   │   ├── warp.js                vorm van een vlak: perspectief + mesh-warp, GPU-mesh met w
 │   │   ├── surfaces.js            2D-document: vlakken, lagen, media, validatie
 │   │   ├── patterns.js            ingebouwde testbeelden
-│   │   └── mediaLibrary.js        video's/afbeeldingen: laden, loop, mute, synchroon afspelen
+│   │   ├── mediaLibrary.js        video's/afbeeldingen: laden, loop, mute, synchroon afspelen
+│   │   ├── pictureTransform.js    spiegelen/draaien/bijsnijden als matrix (app, After Effects, Blender)
+│   │   ├── exportGeometry.js      inhoudsmaat, Corner Pin-cellen, mesh voor Blender
+│   │   └── templateImage.js       het sjabloon (omtrek, naam, maat, hoeknummers)
 │   ├── calibration/               3D: OpenCV-wiskunde
 │   │   ├── opencvLoader.js        betrouwbaar laden (inline → vendor → CDN) met voortgang
 │   │   ├── opencvBridge.js        cv.solvePnP / cv.projectPoints / cv.Rodrigues
@@ -346,13 +396,17 @@ projection-mapping/
 │   │   ├── sceneRenderer.js       3D: wireframe, verborgen lijnen, vlakken
 │   │   ├── calibratedCamera.js    3D: camera rechtstreeks uit OpenCV K, R, t
 │   │   └── overlay.js             3D: ankers, kruisjes op pixelniveau, statusregel
-│   ├── export/                    Blender
-│   │   ├── blenderExport.js       generator van het Python-script
-│   │   └── cameraConversion.js    OpenCV → Blender (Z-up, lens, shift)
+│   ├── export/                    Blender en After Effects
+│   │   ├── blenderExport.js       3D: generator van het Python-script
+│   │   ├── cameraConversion.js    3D: OpenCV → Blender (Z-up, lens, shift)
+│   │   ├── mapperExportPlan.js    2D: wat er geëxporteerd wordt (bestanden, vlakken, lengte)
+│   │   ├── afterEffectsExport.js  2D: generator van het After Effects-script (.jsx)
+│   │   ├── blenderMapperExport.js 2D: generator van het Blender-script (.py)
+│   │   └── zip.js                 ZIP-bestanden maken in de browser
 │   ├── model/                     doos, OBJ/GLB laden, IndexedDB-opslag van het model
 │   ├── storage/                   persistence.js (localStorage, autosave, JSON), mediaStore.js (IndexedDB)
 │   ├── core/                      state (undo/redo), standaardwaarden, ankers
-│   └── ui/                        modus-tabs, zijpaneel, zwevend paneel, muis/toetsen, Beamer Mode (per modus)
+│   └── ui/                        modus-tabs, zijpaneel, zwevend paneel, muis/toetsen, Beamer Mode, export
 ├── vendor/                        Three.js r187 en OpenCV.js 4.12.0 (offline)
 ├── dist/                          standalone build (één HTML-bestand)
 ├── scripts/                       serve.mjs (webserver), build-standalone.mjs
@@ -363,9 +417,9 @@ projection-mapping/
 
 | Commando | Wat er getest wordt |
 |---|---|
-| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. |
-| `npm run test:e2e` | Twee tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
-| `npm run test:blender` | Draait gegenereerde scripts in **echte Blender** (bpy) en controleert met Blenders eigen camerawiskunde dat elk anker op dezelfde pixel valt. Stel `BLENDER_PYTHONS=/pad/naar/python-met-bpy` in, of zet `blender` in je PATH. Getest met Blender 4.5 LTS en 5.3. |
+| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. |
+| `npm run test:e2e` | Twee tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm run test:blender` | Draait gegenereerde scripts in **echte Blender** (bpy) en controleert met Blenders eigen camerawiskunde dat elk anker op dezelfde pixel valt. **2D:** bouwt en rendert een 2D-export (perspectief met gedraaid, gespiegeld en bijgesneden beeld, gebogen raster, zachte rand, halve dekking, verborgen vlak, herhalende video) en vergelijkt het beamerbeeld met de kleuren uit de app. Stel `BLENDER_PYTHONS=/pad/naar/python-met-bpy` in, of zet `blender` in je PATH. Getest met Blender 4.5 LTS en 5.3. |
 | `npm run build` | Bouwt `dist/projection-mapping-calibrator.html` opnieuw (`npm install` installeert eenmalig esbuild). |
 
 Resultaten van de browsertests:

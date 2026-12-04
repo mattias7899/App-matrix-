@@ -17,6 +17,9 @@ import * as THREE from 'three';
 import { warpOf, tessellate } from '../mapper/warp.js';
 import { createCanvas, drawPattern, PATTERN_SIZE, MOTION_SIZE } from '../mapper/patterns.js';
 import { PATTERNS } from '../mapper/surfaces.js';
+import { uvMatrix, PLAIN_PICTURE } from '../mapper/pictureTransform.js';
+
+export { uvMatrix };
 
 const VERTEX_SHADER = /* glsl */ `
   uniform vec2 uResolution;
@@ -49,32 +52,6 @@ const FRAGMENT_SHADER = /* glsl */ `
     gl_FragColor = vec4(c.rgb, a);
   }
 `;
-
-const ROTATIONS = {
-  0: [1, 0, 0, 0, 1, 0, 0, 0, 1],
-  90: [0, 1, 0, -1, 0, 1, 0, 0, 1], // content = (v, 1 − u): picture turned a quarter clockwise
-  180: [-1, 0, 1, 0, -1, 1, 0, 0, 1],
-  270: [0, -1, 1, 1, 0, 0, 0, 0, 1],
-};
-
-function mul3(A, B) {
-  const o = new Array(9);
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c];
-  return o;
-}
-
-/**
- * Surface uv (u → right, v → down) to texture coordinates (s → right, t → up; Three.js uploads
- * images, canvases and videos with flipY): undo the mirror, undo the rotation, crop, flip t.
- */
-export function uvMatrix(s) {
-  const F = [s.flipX ? -1 : 1, 0, s.flipX ? 1 : 0, 0, s.flipY ? -1 : 1, s.flipY ? 1 : 0, 0, 0, 1];
-  const R = ROTATIONS[s.rotation] || ROTATIONS[0];
-  const [cx, cy, cw, ch] = s.crop;
-  const C = [cw, 0, cx, 0, ch, cy, 0, 0, 1];
-  const T = [1, 0, 0, 0, -1, 1, 0, 0, 1];
-  return mul3(T, mul3(C, mul3(R, F)));
-}
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
@@ -141,7 +118,7 @@ export class MapperRenderer {
       u.uOpacity.value = s.opacity;
       u.uFeather.value = s.feather;
       // status pictures (loading / missing / error) are shown uncropped and unrotated
-      u.uUvMatrix.value.set(...(pic.plain ? uvMatrix({ flipX: false, flipY: false, rotation: 0, crop: [0, 0, 1, 1] }) : uvMatrix(s)));
+      u.uUvMatrix.value.set(...(pic.plain ? uvMatrix(PLAIN_PICTURE) : uvMatrix(s)));
     });
     for (const [id, item] of this.items) {
       if (!seen.has(id)) {
@@ -300,6 +277,38 @@ export class MapperRenderer {
       p.texture.needsUpdate = true;
     }
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Renders the projector image at its full resolution, independent of the size on screen (for
+   * the exports). Call sync(doc) first. @returns {HTMLCanvasElement} width × height, opaque
+   */
+  renderImage(width, height) {
+    if (this.contextLost) throw new Error('De WebGL-weergave is weggevallen; herlaad de pagina.');
+    const max = this.renderer.capabilities.maxTextureSize;
+    if (width > max || height > max) throw new Error(`De beamerresolutie ${width} × ${height} is groter dan deze videokaart kan tekenen (${max} px).`);
+    const target = new THREE.WebGLRenderTarget(width, height, { samples: 4, depthBuffer: false });
+    const previous = this.renderer.getRenderTarget();
+    const buf = new Uint8Array(width * height * 4);
+    try {
+      this.renderer.setRenderTarget(target);
+      this.renderer.clear();
+      this.renderer.render(this.scene, this.camera);
+      this.renderer.readRenderTargetPixels(target, 0, 0, width, height, buf);
+    } finally {
+      this.renderer.setRenderTarget(previous);
+      target.dispose();
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(width, height);
+    const row = width * 4;
+    for (let y = 0; y < height; y++) img.data.set(buf.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+    for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255; // the beamer image is opaque
+    ctx.putImageData(img, 0, 0);
+    return canvas;
   }
 
   /**

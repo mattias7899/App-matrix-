@@ -43,6 +43,7 @@ import { MapperOverlay } from './render/mapperOverlay.js';
 import { createMapperActions, createMapperUi } from './ui/mapperActions.js';
 import { MapperInteraction } from './ui/mapperInteraction.js';
 import { MapperPanel } from './ui/mapperPanel.js';
+import { createMapperExport } from './ui/mapperExport.js';
 import { createAppActions } from './ui/appActions.js';
 import { ModelRuntime } from './model/modelRuntime.js';
 import { SceneRenderer } from './render/sceneRenderer.js';
@@ -105,7 +106,8 @@ function boot() {
   const beamer = new BeamerMode({ store, actions, toast });
   const panel = new Panel({ store, actions, beamer, runtime, service, toast, app });
   const floating = new FloatingPanel({ store, actions, beamer });
-  const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer });
+  const exporter = createMapperExport({ mstore, renderer: mapperRenderer, media, toast });
+  const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer, exporter });
 
   /** Anchor id → [u, v, depth] with the current camera (cached per document version). */
   let projCache = { doc: null, map: new Map() };
@@ -409,7 +411,7 @@ function boot() {
     renderer,
     beamer,
     app,
-    mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer },
+    mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer, exporter },
   };
 }
 

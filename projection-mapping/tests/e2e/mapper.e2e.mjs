@@ -19,12 +19,18 @@
  *      frames, pause / play all, synchronous restart, sound toggle, paused in the 3D mode,
  *   7. Beamer Mode: 1:1 frame, floating panel with the 2D tab, 1-pixel crosshair. H hides every
  *      handle (overlay completely transparent); the mouse then no longer edits, the arrow keys do,
- *   8. save / load (localStorage), project JSON download + import, reload (autosave, and the
+ *   8. export: the template PNG (outline, corner numbers over the projected picture), the After
+ *      Effects and the Blender package (ZIP: script, media byte for byte, template, beamer image).
+ *      The After Effects script runs in a mock After Effects and must put every surface where the
+ *      app does; with BLENDER_PYTHONS set, Blender renders the package and must show the same
+ *      picture as the browser,
+ *   9. save / load (localStorage), project JSON download + import, reload (autosave, and the
  *      media from IndexedDB),
- *   9. the standalone build from file:// without network.
+ *  10. the standalone build from file:// without network.
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,7 +39,14 @@ import { fileURLToPath } from 'node:url';
 
 import { startServer } from '../../scripts/serve.mjs';
 import { squareToQuad, apply, invert3 } from '../../src/mapper/homography.js';
-import { quadrantPng, quadrantOf } from '../helpers/png.mjs';
+import { warpOf, outlinePolygon, gridLines, pointInPolygon } from '../../src/mapper/warp.js';
+import { templateColor } from '../../src/mapper/templateImage.js';
+import { planMapperExport, TEMPLATE_FILE, REFERENCE_FILE } from '../../src/export/mapperExportPlan.js';
+import { afterEffectsData, AE_SCRIPT_NAME } from '../../src/export/afterEffectsExport.js';
+import { blenderData, BLENDER_SCRIPT_NAME } from '../../src/export/blenderMapperExport.js';
+import { quadrantPng, quadrantOf, decodePng } from '../helpers/png.mjs';
+import { readZip } from '../helpers/zipRead.mjs';
+import { runAfterEffectsScript, contentToBeamer, findItem } from '../helpers/aeMock.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -272,6 +285,112 @@ const overlayMaxAlpha = (page) =>
     return m;
   });
 
+/** Clicks a button that downloads a file and saves the file in the work directory. */
+async function downloadFrom(page, selector, timeout = 60000) {
+  await clearToasts(page);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout }), page.click(selector)]);
+  const file = path.join(workDir, dl.suggestedFilename());
+  await dl.saveAs(file);
+  return { name: dl.suggestedFilename(), file, bytes: fs.readFileSync(file) };
+}
+
+/** ZIP entries below the one top folder, by their path inside it. */
+function unpackZip(bytes, folder) {
+  const out = new Map();
+  for (const [name, data] of readZip(bytes)) {
+    assert.ok(name.startsWith(`${folder}/`), `${name}: everything must be inside the folder ${folder}/`);
+    out.set(name.slice(folder.length + 1), data);
+  }
+  return out;
+}
+
+/** Distance from p to a polyline (closed: also the last → first segment). */
+function distToPolyline(p, pts, closed) {
+  let best = Infinity;
+  const n = pts.length;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % n];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+  }
+  return best;
+}
+
+/**
+ * Where the template draws what (`drawn`: the layout drawTemplate returns, made in the page): per
+ * visible surface its outline and grid lines, the corner numbers 1-4 and the label.
+ * `clear(p, k, what)` says whether p is free of the ink of every surface (other than k's own
+ * outline / corner numbers, for `what` = 'outline' / 'badge') so its colour can be checked.
+ */
+function templateLayout(doc, drawn) {
+  const byId = new Map(drawn.surfaces.map((d) => [d.id, d]));
+  const geo = doc.surfaces.map((s, k) => {
+    const warp = warpOf(s);
+    const d = byId.get(s.id) || { badges: [], label: null };
+    return { s, k, warp, badges: d.badges, label: d.label, outline: outlinePolygon(warp, s), lines: gridLines(warp, s) };
+  });
+  const visible = geo.filter((g) => g.s.visible);
+  const inLabel = (p, r) => r && p[0] > r.x - 5 && p[0] < r.x + r.w + 5 && p[1] > r.y - 5 && p[1] < r.y + r.h + 5;
+  const inkOf = (g, p, { outline = true, badges = true } = {}) =>
+    (outline && (distToPolyline(p, g.outline, true) < 8 || g.lines.some((l) => distToPolyline(p, l, false) < 7))) ||
+    (badges && g.badges.some((b) => Math.hypot(p[0] - b[0], p[1] - b[1]) < drawn.badgeRadius + 5));
+  const clear = (p, k = -1, what = 'none') =>
+    !(p[0] < 720 && p[1] > H - 28) && // caption
+    visible.every((g) => !inLabel(p, g.label) && (g.k !== k ? !inkOf(g, p) : !inkOf(g, p, { outline: what !== 'outline', badges: what !== 'badge' })));
+  return { geo, visible, clear };
+}
+
+/** The template layout as the page draws it (same fonts, so the same label sizes). */
+const drawnTemplate = (page) =>
+  page.evaluate(async () => {
+    const { drawTemplate } = await import('/src/mapper/templateImage.js');
+    const { planMapperExport } = await import('/src/export/mapperExportPlan.js');
+    const doc = window.pmc.mapper.store.doc;
+    const canvas = document.createElement('canvas');
+    canvas.width = doc.projector.width;
+    canvas.height = doc.projector.height;
+    const sizes = new Map(planMapperExport(doc).surfaces.map((s) => [s.id, s.content]));
+    return drawTemplate(canvas.getContext('2d'), doc, { sizes });
+  });
+
+/** The colour in a 3×3 neighbourhood closest to `want` (lines are anti-aliased), and its distance. */
+function closestAround(img, [x, y], want) {
+  let best = null;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const c = img.at(Math.floor(x) + dx, Math.floor(y) + dy);
+      const d = maxDiff(c, want);
+      if (!best || d < best.d) best = { c, d };
+    }
+  }
+  return best;
+}
+
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+
+/** Checks outlines and corner numbers of a template image; returns how many spots were checked. */
+function checkTemplateInk(img, layout, { transparent }) {
+  let n = 0;
+  for (const g of layout.visible) {
+    const want = hexRgb(templateColor(g.k));
+    const spots = [
+      ...[[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5], [0.25, 0], [0.75, 1]].map(([u, v]) => ({ p: g.warp.map(u, v), what: 'outline' })),
+      ...g.badges.flatMap(([x, y]) => [{ p: [x - 7, y], what: 'badge' }, { p: [x + 7, y], what: 'badge' }]), // beside the digit
+    ];
+    for (const { p, what } of spots) {
+      if (!layout.clear(p, g.k, what)) continue;
+      const got = closestAround(img, p, want);
+      assert.ok(got.d <= 40, `template: ${what} of "${g.s.name}" at ${p.map((v) => v.toFixed(1))} is ${got.c}, expected ${want}`);
+      if (transparent) assert.ok(got.c[3] > 200, `template: ${what} of "${g.s.name}" must be opaque (alpha ${got.c[3]})`);
+      n++;
+    }
+  }
+  return n;
+}
+
 /* ------------------------------------------------------------------ test */
 const { server, url } = await startServer({ port: 0 });
 const browser = await chromium.launch();
@@ -293,6 +412,7 @@ let imageId = null;
 let bent = null; // dragged centre of the grid
 let videoSpots = null; // [projector pixel showing video A, … video B]
 let saved = null;
+const uploads = new Map([['kwadranten.png', quadrantPng(256)]]); // file name → the bytes uploaded
 
 try {
   await step('the app opens in the 2D mode: starter quad, pure black background', async () => {
@@ -345,7 +465,7 @@ try {
   });
 
   await step('upload a PNG: exact perspective, no kink along the diagonal', async () => {
-    await page.setInputFiles('#m-media-file', { name: 'kwadranten.png', mimeType: 'image/png', buffer: quadrantPng(256) });
+    await page.setInputFiles('#m-media-file', { name: 'kwadranten.png', mimeType: 'image/png', buffer: uploads.get('kwadranten.png') });
     await waitMedia(page, 1);
     const st = await mstate(page);
     const s = surfaceOf(st, quadId);
@@ -461,7 +581,8 @@ try {
     const ids = [];
     for (const [i, name] of ['clip-a.webm', 'clip-b.webm'].entries()) {
       await page.click('#m-add-quad');
-      await page.setInputFiles('#m-media-file', { name, mimeType: 'video/webm', buffer: Buffer.from(clips[i], 'base64') });
+      uploads.set(name, Buffer.from(clips[i], 'base64'));
+      await page.setInputFiles('#m-media-file', { name, mimeType: 'video/webm', buffer: uploads.get(name) });
       await waitMedia(page, 2 + i);
       ids.push((await mstate(page)).ui.selectedId);
     }
@@ -643,6 +764,177 @@ try {
     return `frame ${W}×${H} at (0,0), crosshair 1 px, overlay empty after H`;
   });
 
+  await step('export: template PNG, After Effects and Blender package (ZIP) — media, picture, placement', async () => {
+    const { doc } = await mstate(page);
+    const drawn = await drawnTemplate(page);
+    const layout = templateLayout(doc, drawn);
+    const boxes = drawn.surfaces.map((d) => d.label);
+    assert.equal(boxes.length, doc.surfaces.filter((x) => x.visible).length, 'one label per visible surface');
+    for (const [i, a] of boxes.entries()) {
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H, 'labels inside the picture');
+      for (const b of boxes.slice(i + 1)) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'labels must not cover each other');
+    }
+    const spots = OUTER_SPOTS.filter((p) => layout.clear(p));
+    assert.ok(spots.length >= 3, 'scenario: picture spots clear of the template drawing');
+    const spotQuadrants = OUTER_SPOTS.map((_, i) => ['tl', 'tr', 'bl', 'br'][i]).filter((_, i) => layout.clear(OUTER_SPOTS[i]));
+    const quadrantsIn = (img, pts) => pts.map(([x, y]) => quadrantOf(img.at(Math.floor(x), Math.floor(y))));
+
+    // 1. the template: the projected picture with outline, corner numbers and label per surface
+    const tpl = await downloadFrom(page, '#m-export-template');
+    assert.match(tpl.name, /^projection-mapping-sjabloon-\d{8}-\d{4}\.png$/);
+    const tplImg = decodePng(tpl.bytes);
+    assert.deepEqual([tplImg.width, tplImg.height], [W, H], 'the template has the projector size');
+    assert.deepEqual(quadrantsIn(tplImg, spots), spotQuadrants, 'the template shows the projected picture');
+    const inkChecked = checkTemplateInk(tplImg, layout, { transparent: false });
+    assert.ok(inkChecked >= 16, `only ${inkChecked} outline / corner-number spots could be checked`);
+    if (shotsArg) fs.copyFileSync(tpl.file, path.join(shotDir, '2d-sjabloon.png'));
+
+    // what the packages must contain (the same plan the browser made; video lengths as now known)
+    const live = await page.evaluate(() => Object.fromEntries(window.pmc.mapper.media.videos().map((e) => [e.id, e.duration])));
+    const plan = planMapperExport({
+      ...doc,
+      media: doc.media.map((m) => (m.kind === 'video' && !(m.duration > 0) && live[m.id] > 0 ? { ...m, duration: live[m.id] } : m)),
+    });
+    const lengths = Object.values(live).filter((d) => Number.isFinite(d) && d > 0);
+    assert.ok(lengths.length === 2, `the browser knows both video lengths: ${JSON.stringify(live)}`);
+    assert.ok(Math.abs(plan.duration - Math.ceil(Math.max(...lengths) * plan.fps - 1e-6) / plan.fps) < 1e-9, 'export length = longest video');
+    const wantFiles = (script) => [script, 'LEESMIJ.txt', TEMPLATE_FILE, REFERENCE_FILE, ...plan.files.map((f) => f.path)].sort();
+    const checkPackage = (files, script) => {
+      assert.deepEqual([...files.keys()].sort(), wantFiles(script));
+      for (const f of plan.files) {
+        assert.equal(f.role, 'media', `${f.path}: every surface shows an uploaded file`);
+        assert.ok(files.get(f.path).equals(uploads.get(f.name)), `${f.path} must be the uploaded ${f.name}, byte for byte`);
+      }
+      const readme = files.get('LEESMIJ.txt').toString('utf8');
+      assert.match(readme, /\r\n/);
+      for (const sd of plan.surfaces) assert.ok(readme.includes(`${sd.name}: inhoud ${sd.content.width} x ${sd.content.height} px`), `LEESMIJ: ${sd.name}`);
+      const ref = decodePng(files.get(REFERENCE_FILE));
+      assert.deepEqual([ref.width, ref.height], [W, H]);
+      assert.deepEqual(quadrantsIn(ref, spots), spotQuadrants, 'projectiebeeld.png is the projected picture');
+      const guide = decodePng(files.get(TEMPLATE_FILE));
+      assert.deepEqual([guide.width, guide.height], [W, H]);
+      assert.ok(spots.every(([x, y]) => guide.at(Math.floor(x), Math.floor(y))[3] === 0), 'sjabloon.png is transparent between the lines');
+      return { ref, ink: checkTemplateInk(guide, layout, { transparent: true }) };
+    };
+
+    // 2. After Effects: run the real script in the mock After Effects
+    const ae = await downloadFrom(page, '#m-export-ae');
+    assert.match(ae.name, /^projection-mapping-2d-after-effects-\d{8}-\d{4}\.zip$/);
+    const aeFiles = unpackZip(ae.bytes, ae.name.replace(/\.zip$/, ''));
+    const aePkg = checkPackage(aeFiles, AE_SCRIPT_NAME);
+    const footage = {};
+    for (const [rel, bytes] of aeFiles) {
+      if (rel.endsWith('.png')) {
+        const img = decodePng(bytes);
+        footage[rel] = { width: img.width, height: img.height };
+      }
+    }
+    for (const f of plan.files) {
+      const m = doc.media.find((x) => x.id === f.mediaId);
+      if (m.kind === 'video') footage[f.path] = { width: m.width, height: m.height, duration: live[m.id], hasAudio: false };
+    }
+    const run = runAfterEffectsScript(aeFiles.get(AE_SCRIPT_NAME).toString('utf8'), { scriptPath: '/export/pm.jsx', files: footage });
+    assert.deepEqual(run.undo, ['begin:Projection mapping 2D', 'end']);
+    assert.equal(run.alerts.length, 1);
+    assert.doesNotMatch(run.alerts[0], /Niet gevonden/);
+    const main = findItem(run.project, `Beamer ${W}x${H}`);
+    assert.deepEqual([main.width, main.height, main.frameRate], [W, H, plan.fps]);
+    assert.ok(Math.abs(main.duration - plan.duration) < 1e-9, `composition length ${main.duration} s, expected ${plan.duration} s`);
+    const data = afterEffectsData(plan);
+    const worst = { quad: 0, grid: 0 };
+    let cells = 0;
+    plan.surfaces.forEach((sd, k) => {
+      const S = data.surfaces[k];
+      const layer = main.layers.list.find((l) => l.name === sd.name);
+      assert.ok(layer, `layer ${sd.name}`);
+      assert.deepEqual([findItem(run.project, S.comp).width, findItem(run.project, S.comp).height], S.content);
+      const grid = S.xs.length > 2 || S.ys.length > 2;
+      if (grid) {
+        cells += layer.source.layers.list.length;
+        assert.equal(layer.source.layers.list.length, (S.xs.length - 1) * (S.ys.length - 1));
+      }
+      const [cw, ch] = S.content;
+      let w = 0;
+      for (let i = 0; i < 300; i++) {
+        const u = i < 4 ? [0, 1, 0, 1][i] : ((i * 0.618034) % 1);
+        const v = i < 4 ? [0, 0, 1, 1][i] : ((i * 0.414214 + 0.1) % 1);
+        const got = contentToBeamer(layer, S, [u * cw, v * ch]);
+        const want = sd.warp.map(u, v);
+        w = Math.max(w, Math.hypot(got[0] - want[0], got[1] - want[1]));
+      }
+      assert.ok(w <= S.maxError + 0.01, `${sd.name}: ${w.toFixed(3)} px from where the app puts it (allowed ${S.maxError})`);
+      if (!grid) assert.ok(w < 0.01, `${sd.name}: a quad must be exact in After Effects, ${w} px`);
+      worst[grid ? 'grid' : 'quad'] = Math.max(worst[grid ? 'grid' : 'quad'], w);
+    });
+
+    // 3. Blender: valid Python; with BLENDER_PYTHONS set, Blender renders it like the browser
+    const bl = await downloadFrom(page, '#m-export-blender');
+    assert.match(bl.name, /^projection-mapping-2d-blender-\d{8}-\d{4}\.zip$/);
+    const blFiles = unpackZip(bl.bytes, bl.name.replace(/\.zip$/, ''));
+    const blPkg = checkPackage(blFiles, BLENDER_SCRIPT_NAME);
+    const blDir = path.join(workDir, 'blender-export');
+    for (const [rel, bytes] of blFiles) {
+      fs.mkdirSync(path.dirname(path.join(blDir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(blDir, rel), bytes);
+    }
+    const syntax = spawnSync('python3', ['-I', '-c', 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())', path.join(blDir, BLENDER_SCRIPT_NAME)], { encoding: 'utf8' });
+    if (!syntax.error) assert.equal(syntax.status, 0, `Blender script: ${syntax.stderr}`);
+    let blender = 'not rendered (set BLENDER_PYTHONS to render it in Blender)';
+    const py = (process.env.BLENDER_PYTHONS || '').split(':').filter(Boolean)[0];
+    if (py) {
+      // witnesses: pixels of the browser's beamer image inside a flat area of the picture or the
+      // black background; never on or near a video (it moves on between the two pictures)
+      const videos = layout.geo.filter((g) => g.s.source === 'media' && doc.media.find((m) => m.id === g.s.mediaId).kind === 'video');
+      const flat = (img, x, y) => {
+        const c = img.at(x, y);
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (maxDiff(img.at(x + dx, y + dy), c) > 2) return null;
+        return c;
+      };
+      const witnessesBl = [];
+      let black = 0;
+      for (let y = 12; y < H - 12; y += 24) {
+        for (let x = 12; x < W - 12; x += 24) {
+          const p = [x + 0.5, y + 0.5];
+          if (videos.some((g) => pointInPolygon(p, g.outline) || distToPolyline(p, g.outline, true) < 12)) continue;
+          const c = flat(blPkg.ref, x, y);
+          if (!c) continue;
+          const q = quadrantOf(c, 4);
+          if (!q && !(c[0] === 0 && c[1] === 0 && c[2] === 0)) continue;
+          if (!q && black++ >= 60) continue;
+          witnessesBl.push({ x, y, rgb: c.slice(0, 3), tol: 4, what: q ? `beeld ${q}` : 'zwart', frame: 1 });
+        }
+      }
+      const pictureWitnesses = witnessesBl.filter((w) => w.what !== 'zwart').length;
+      assert.ok(pictureWitnesses >= 100, `scenario: only ${pictureWitnesses} picture witnesses`);
+      const expectedPath = path.join(workDir, 'blender-expected.json');
+      fs.writeFileSync(
+        expectedPath,
+        JSON.stringify({
+          script: BLENDER_SCRIPT_NAME,
+          width: W,
+          height: H,
+          samples: 8,
+          missing: [],
+          fps_range: [1, 240],
+          duration_range: [0.5, plan.duration + 0.5],
+          surfaces: blenderData(plan).surfaces.map((x) => ({ name: x.name, visible: x.visible, segU: x.segU, segV: x.segV })),
+          witnesses: witnessesBl,
+        }),
+      );
+      const r = spawnSync(py, [path.join(here, '../blender/verify_mapper_export.py'), blDir, expectedPath], { encoding: 'utf8', timeout: 900000 });
+      const line = (r.stdout || '').split('\n').find((l) => l.startsWith('REPORT '));
+      const report = line ? JSON.parse(line.slice(7)) : null;
+      assert.ok(report && r.status === 0 && !report.failures.length, `Blender: ${report ? JSON.stringify(report.failures) : (r.stderr || r.stdout || String(r.error)).slice(-2000)}`);
+      blender =
+        `Blender ${report.blender} rendered it: ${witnessesBl.length} pixels (${pictureWitnesses} in the picture) equal the browser's beamer image ` +
+        `(max. ${report.worst_ok_difference}/255), ${report.fps} fps, frames ${report.frame_range.join('-')}`;
+    }
+    return (
+      `template ${inkChecked} + ${aePkg.ink} + ${blPkg.ink} outline/corner spots; After Effects: quads exact (${worst.quad.toExponential(1)} px), ` +
+      `grid in ${cells} cells within ${worst.grid.toFixed(2)} px; ${blender}`
+    );
+  });
+
   await step('save / load the mapping (localStorage)', async () => {
     await page.click('#m-save');
     assert.ok(await page.evaluate(() => !!localStorage.getItem('pmc.mapper.saved.v1')));
@@ -699,7 +991,7 @@ try {
   await step('standalone build works offline from file:// (2D)', async () => {
     const dist = path.join(here, '../../dist/projection-mapping-calibrator.html');
     if (!fs.existsSync(dist)) return 'skipped — run `npm run build` first';
-    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, acceptDownloads: true });
     await ctx.route(/^https?:/, (route) => route.abort()); // no network at all
     const sp = await ctx.newPage();
     const errors = [];
@@ -722,9 +1014,14 @@ try {
     await sp.waitForFunction(() => window.pmc && window.pmc.mapper, null, { timeout: 60000 });
     await waitMedia(sp, 1);
     assert.deepEqual(await quadrants(sp, spots), inner.map((x) => x[2]), 'image restored from IndexedDB on file://');
+    // the export works offline as well
+    const ae = await downloadFrom(sp, '#m-export-ae');
+    const files = unpackZip(ae.bytes, ae.name.replace(/\.zip$/, ''));
+    assert.ok(files.get('bestanden/kwadranten.png').equals(uploads.get('kwadranten.png')), 'the image in the offline export');
+    assert.deepEqual(decodePng(files.get(REFERENCE_FILE)).at(Math.floor(spots[0][0]), Math.floor(spots[0][1])).slice(0, 3), [255, 0, 0]);
     assert.deepEqual(errors, []);
     await ctx.close();
-    return 'image mapped offline and restored from IndexedDB after a reload';
+    return `image mapped offline and restored from IndexedDB after a reload; After Effects export offline (${files.size} files)`;
   });
 
   await step('no errors in the browser console', async () => {
