@@ -41,8 +41,10 @@ Alles zit in dit ene bestand van ± 11 MB: de app, Three.js en OpenCV.js. Je heb
 
 ```bash
 cd projection-mapping
-npm start                # → http://127.0.0.1:8080
+npm start
 ```
+
+Open daarna http://127.0.0.1:8080 in Chrome of Edge. Stoppen doe je met Ctrl+C.
 
 Hiervoor heb je alleen Node.js nodig (versie 22 of nieuwer); voor het draaien zijn geen npm-pakketten nodig.
 Elke andere statische webserver werkt ook, bijvoorbeeld `python3 -m http.server 8080`.

@@ -78,7 +78,9 @@ export function startServer({ port = 8080, host = '127.0.0.1', root = DEFAULT_RO
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const port = Number(process.argv[2] || process.env.PORT || 8080);
+  // only a whole number counts as a port (on Windows "npm start # note" passes the note along)
+  const asPort = (v) => (/^\d+$/.test(String(v || '').trim()) && Number(v) < 65536 ? Number(v) : null);
+  const port = asPort(process.argv[2]) ?? asPort(process.env.PORT) ?? 8080;
   startServer({ port, host: process.env.HOST || '127.0.0.1' })
     .then(({ url }) => {
       console.log(`Projection Mapping Kalibratie draait op ${url}`);
