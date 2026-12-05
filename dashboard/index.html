@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="nl-BE">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HQ Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/hq.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side" aria-label="Tabbladen">
+    <div class="brand">
+      <a class="logo" href="#overzicht" aria-label="HQ, naar overzicht">HQ</a>
+      <span class="brand-date" id="brand-date"></span>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot" id="side-foot"></div>
+  </aside>
+  <main class="main" id="main">
+    <p class="boot" id="boot">Dashboard laden…</p>
+  </main>
+</div>
+<div id="modal-root"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="js/geo-be.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/live.js"></script>
+<script src="js/tab-overzicht.js"></script>
+<script src="js/tab-keycity.js"></script>
+<script src="js/tab-speelkot.js"></script>
+<script src="js/tab-hiveflow.js"></script>
+<script src="js/tab-atlas.js"></script>
+<script src="js/tab-content.js"></script>
+<script src="js/tab-thuis.js"></script>
+<script src="js/tab-instellingen.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
