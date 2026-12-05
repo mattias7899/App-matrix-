@@ -73,9 +73,13 @@ function withDefaults(doc, data) {
 }
 HQ.withDefaults = withDefaults;
 
+/* In de Claude-versie staan je echte gegevens in de Claude-opslag: zonder lokale kopie starten we leeg
+   (geen flits van verzonnen voorbeelden) en tonen we pas voorbeelden als die opslag zegt dat er niets is. */
+const pristine = new Set();
 HQ.loadLocal = function () {
   for (const doc of DOCS) {
     const stored = lsGet(LS + doc);
+    if (!stored && HQ.IN_CLAUDE) { HQ.S[doc] = withDefaults(doc, {}); pristine.add(doc); continue; }
     HQ.S[doc] = withDefaults(doc, stored || clone((HQ.SEED || {})[doc] || {}));
   }
 };
@@ -112,7 +116,16 @@ HQ.initRemote = async function () {
         seen.add(doc);
         if (seen.size === DOCS.length) { clearTimeout(timer); if (sync.state === 'laden' || sync.state === 'traag') setSync('ok'); }
       }
-      if (!snap.exists) { remoteEmpty[doc] = true; return; }
+      if (!snap.exists) {
+        remoteEmpty[doc] = true;
+        if (!snap.metadata.fromCache && pristine.has(doc) && HQ.SEED && HQ.SEED[doc]) {
+          pristine.delete(doc);
+          HQ.S[doc] = withDefaults(doc, clone(HQ.SEED[doc]));
+          HQ.emit('change', {doc, origin: 'remote'});
+        }
+        return;
+      }
+      pristine.delete(doc);
       remoteEmpty[doc] = false;
       if (snap.metadata.hasPendingWrites || pend[doc]) return;
       const data = snap.data();
@@ -159,6 +172,7 @@ async function flush(doc) {
 HQ.flushAll = () => DOCS.forEach(d => { if (wq[d] && wq[d].t) { clearTimeout(wq[d].t); flush(d); } });
 
 HQ.save = function (doc, opts = {}) {
+  pristine.delete(doc);
   HQ.S[doc]._updated = Date.now();
   lsSet(LS + doc, HQ.S[doc]);
   queueRemote(doc);

@@ -168,12 +168,12 @@ HQ.view('speelkot', {
     const events = sh.events.slice().sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
     const upcoming = events.filter(e => !e.date || e.date >= T), past = events.filter(e => e.date && e.date < T).reverse().slice(0, 3);
 
-    el.innerHTML = head + `<div class="vb"><div class="in">${HQ.sampleNote('shop', 'Dit zijn verzonnen cijfers. Importeer je Shopify-export of vul je maanden in.')}
+    el.innerHTML = head + `<div class="vb"><div class="in">${HQ.sampleNote('shop', c.live ? 'De beurzen en projecten hieronder zijn voorbeelden; je cijfers komen live uit Shopify.' : 'Dit zijn verzonnen cijfers. Importeer je Shopify-export of vul je maanden in.')}
       ${HQ.liveLine('shop', 'Shopify')}
       <div class="grid">
       <section class="p s8"><div class="p-h"><h2>Omzet per maand</h2><span class="m">${anyData ? `beste maand: ${esc(best.title)} (${eur(best.v, 0)})` : ''}</span></div>
         ${anyData ? '<div class="fig" data-fig></div>' : '<p class="empty">Nog geen cijfers. Importeer een Shopify-export of vul een maand in.</p>'}
-        ${c.target ? `<div class="brows" style="margin-top:12px"><span class="bl">Doel ${esc(monthName)}</span>${HQ.meter(c.monthSales, c.target)}<span class="bv">${eur(c.monthSales, 0)} / ${eur(c.target, 0)}</span></div>` : ''}
+        ${c.target ? `<div class="brows" style="margin-top:12px"><span class="bl">Doel ${esc(monthName)}</span>${HQ.meter(c.monthSales, c.target, true)}<span class="bv">${eur(c.monthSales, 0)} / ${eur(c.target, 0)}</span></div>` : ''}
         <p class="note" style="margin-top:8px">${c.live ? 'Bron: Shopify, live. Kassaverkoop zit mee in de omzet.' : 'Bron: je import of manuele invoer.'} <button class="btn ghost sm" data-act="target">Doel aanpassen</button></p></section>
       <section class="p s4"><div class="p-h"><h2>Te versturen</h2><span class="m">${c.openCount ? c.openCount : ''}</span>${c.live ? '' : `<button class="btn ghost sm" data-act="order">${HQ.icon('plus')}</button>`}</div>
         ${c.open.length ? `<ul class="rows">${c.open.map(o => orderRow(o, true)).join('')}</ul>` : '<p class="empty">Niets te versturen.</p>'}</section>

@@ -216,7 +216,7 @@ HQ.view('thuis', {
         ${h.fixed.length ? `<ul class="rows">${h.fixed.slice().sort((a, b) => a.day - b.day).map(f => `<li class="row click" data-fixed="${esc(f.id)}"><span class="tag">${num(f.day)}e</span><span class="t">${esc(f.name)}<span class="m" style="display:block;font-weight:400">${esc(catOf(f.cat).name)}</span></span><span class="num">${eur(f.amount)}</span></li>`).join('')}</ul>` : '<p class="empty">Nog geen vaste kosten.</p>'}
       <div class="p-h" style="margin-top:18px"><h2>Spaardoelen</h2><button class="btn ghost sm" data-act="goal">${HQ.icon('plus')}</button></div>
         ${h.goals.length ? h.goals.map(g => `<div style="margin-bottom:12px"><div class="brows" style="grid-template-columns:minmax(0,1fr) max-content"><button type="button" class="bl" data-goal="${esc(g.id)}" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;font:inherit;font-weight:600">${esc(g.name)}</button><span class="bv">${eur(g.saved, 0)} / ${eur(g.target, 0)}${g.date ? ' · ' + esc(fmtD(g.date, {month: 'short', year: 'numeric'})) : ''}</span></div>
-          ${HQ.meter(g.saved, g.target)}<div class="bar" style="margin:6px 0 0"><button class="btn sm" data-dep="${esc(g.id)}">+ Storting</button></div></div>`).join('') : '<p class="empty">Nog geen spaardoelen.</p>'}</section>`;
+          ${HQ.meter(g.saved, g.target, true)}<div class="bar" style="margin:6px 0 0"><button class="btn sm" data-dep="${esc(g.id)}">+ Storting</button></div></div>`).join('') : '<p class="empty">Nog geen spaardoelen.</p>'}</section>`;
 
     /* weekmenu */
     const menu = `<section class="p s12" id="th-menu"><div class="p-h"><h2>Weekmenu</h2>

@@ -180,6 +180,7 @@ input[type=color]{padding:3px;width:52px}
 .meter{height:10px;border-radius:999px;background:var(--paper2);border:1px solid var(--rule);overflow:hidden}
 .meter i{display:block;height:100%;background:var(--acc);border-radius:999px}
 .meter.over i{background:var(--red)}
+.meter.hit i{background:var(--green)}
 .brows{display:grid;grid-template-columns:minmax(90px,max-content) minmax(0,1fr) max-content;gap:8px 12px;align-items:center}
 .brows .bl{font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .brows .bv{font-size:13px;color:var(--ink2);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}

@@ -80,7 +80,8 @@ HQ.view('overzicht', {
       {v: eur(hv.mrr, 0), l: 'HiveFlow per maand', s: `doel ${eur(hv.goal, 0)} · ${hv.clients}/${hv.goalClients} klanten`, href: '#hiveflow'},
       {v: num(sh.openCount), l: "'t Speelkot te versturen", s: `deze maand ${eur(sh.monthSales, 0)}`, href: '#speelkot', cls: sh.openCount ? '' : ''},
       {v: `${at.visited}/${at.total}`, l: 'Hidden Atlas bezocht', s: `${at.posted} gepost`, href: '#atlas'},
-      {v: eur(hm.left, 0), l: 'Thuis: over deze maand', s: hm.left < 0 ? 'meer uitgegeven dan binnenkwam' : '', href: '#thuis', cls: hm.left < 0 ? 'late' : ''},
+      hm.income || hm.spent ? {v: eur(hm.left, 0), l: 'Thuis: over deze maand', s: hm.left < 0 ? 'meer uitgegeven dan binnenkwam' : '', href: '#thuis', cls: hm.left < 0 ? 'late' : ''}
+        : {v: '–', l: 'Thuis: budget', s: 'nog niets ingevuld deze maand', href: '#thuis'},
       {v: num(ct.week), l: 'posts deze week', s: ct.late ? `${ct.late} over datum` : '', href: '#content'}
     ];
     const head = HQ.head({
@@ -129,13 +130,13 @@ HQ.view('overzicht', {
     const meal = hm.tonight;
     const tiles = `<div class="tiles">
       <a class="tile" href="#keycity" data-tab="keycity"><h3>KeyCity <span class="note">${kc.daysLeft !== null ? esc(fmtD(kc.launch, {day: 'numeric', month: 'short', year: 'numeric'})) : ''}</span></h3>
-        <b>${kc.next ? esc(kc.next.title) : 'Alle mijlpalen gehaald'}</b><span class="m">${kc.next ? 'Volgende mijlpaal · ' + esc(HQ.rel(kc.next.date)) : ''}</span>
+        <b>${kc.next ? esc(kc.next.title) : 'Alle mijlpalen gehaald'}</b><span class="m">${kc.next ? 'Volgende mijlpaal' + (kc.next.date ? ' · ' + esc(HQ.rel(kc.next.date)) : ', nog zonder datum') : ''}</span>
         <span class="m">${kc.openTasks} open taken · ${kc.partnersYes} partners akkoord</span></a>
       <a class="tile" href="#speelkot" data-tab="speelkot"><h3>'t Speelkot <span class="note">${sh.live ? 'live' : ''}</span></h3>
         <b>${eur(sh.monthSales, 0)}</b><span class="m">omzet ${esc(HQ.u.fmtMonth(HQ.u.monthKey(), {month: 'long'}))}${sh.target ? ` · doel ${eur(sh.target, 0)}` : ''}</span>
-        ${sh.target ? HQ.meter(sh.monthSales, sh.target) : ''}<span class="m">${sh.openCount ? `${sh.openCount} bestelling(en) te versturen` : 'Niets te versturen'}</span></a>
+        ${sh.target ? HQ.meter(sh.monthSales, sh.target, true) : ''}<span class="m">${sh.openCount ? `${sh.openCount} bestelling(en) te versturen` : 'Niets te versturen'}</span></a>
       <a class="tile" href="#hiveflow" data-tab="hiveflow"><h3>HiveFlow Media</h3>
-        <b>${hv.clients} van ${hv.goalClients} klanten</b>${HQ.meter(hv.mrr, hv.goal)}
+        <b>${hv.clients} van ${hv.goalClients} klanten</b>${HQ.meter(hv.mrr, hv.goal, true)}
         <span class="m">${hv.next ? 'Volgende: ' + esc(hv.next.title) + ' · ' + esc(HQ.rel(hv.next.nextDate)) : 'Geen opvolging gepland'}</span></a>
       <a class="tile" href="#atlas" data-tab="atlas" ${pick ? `data-goto="atlas|${esc(pick.id)}"` : ''}><h3>Plek van de dag <span class="note">Hidden Atlas</span></h3>
         <b style="font-size:20px">${pick ? esc(pick.name) : 'Nog geen plekken'}</b><span class="m">${pick ? esc([pick.town, pick.prov].filter(Boolean).join(', ')) : ''}</span>
@@ -145,7 +146,7 @@ HQ.view('overzicht', {
         <span class="m">${ct.ideas} ideeën · ${ct.prod} in productie</span></a>
       <a class="tile" href="#thuis" data-tab="thuis"><h3>Thuis</h3>
         <b style="font-size:20px">${meal ? esc(meal.name) : 'Nog geen avondeten gepland'}</b><span class="m">${meal ? 'Vanavond op het menu' : 'Plan je weekmenu'}</span>
-        <span class="m">${eur(hm.spent, 0)} uitgegeven deze maand · ${eur(hm.left, 0)} over</span></a>
+        <span class="m">${hm.income || hm.spent ? `${eur(hm.spent, 0)} uitgegeven deze maand · ${eur(hm.left, 0)} over` : 'Budget van deze maand nog niet ingevuld'}</span></a>
     </div>`;
 
     /* weer of agenda, en snelkoppelingen */

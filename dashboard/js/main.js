@@ -4,10 +4,18 @@
 const HQ = window.HQ;
 const {esc} = HQ.u;
 
+/* Bij "Volgt je toestel" blijft het thema dat de omgeving (bv. claude.ai) op <html> zet onaangeroerd. */
+let themeByMe = null, themeBefore = null;
 function applyTheme() {
-  const t = (HQ.S.settings && HQ.S.settings.theme) || 'auto';
-  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
+  const t = (HQ.S.settings && HQ.S.settings.theme) || 'auto', root = document.documentElement;
+  if (t === 'light' || t === 'dark') {
+    if (themeByMe === null) themeBefore = root.getAttribute('data-theme');
+    root.dataset.theme = t;
+    themeByMe = t;
+  } else if (themeByMe !== null) {
+    if (themeBefore) root.dataset.theme = themeBefore; else delete root.dataset.theme;
+    themeByMe = null;
+  }
 }
 
 /* zijbalk */

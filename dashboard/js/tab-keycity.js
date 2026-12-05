@@ -9,7 +9,11 @@ const KINDS = [{v: 'horeca', l: 'Horeca'}, {v: 'teambuilding', l: 'Teambuilding'
 const STOP_ST = [{v: 'idee', l: 'Idee', c: '#6c7078'}, {v: 'getest', l: 'Getest', c: '#d48d0a'}, {v: 'klaar', l: 'Klaar', c: '#0e8255'}];
 let showDone = false, adding = false;
 
-const sortedMs = kc => (kc.milestones || []).slice().sort((a, b) => ((a.date || '9') < (b.date || '9') ? -1 : 1));
+/* zonder datum = nu bezig: open mijlpalen zonder datum staan op vandaag, afgewerkte vooraan */
+const sortedMs = kc => {
+  const T = HQ.u.today(), k = m => m.date || (m.done ? '0000' : T);
+  return (kc.milestones || []).slice().sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
+};
 const stopsOf = kc => (kc.stops || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
 const routeKm = stops => stops.reduce((s, x, i) => (i ? s + HQ.distKm([stops[i - 1].lat, stops[i - 1].lng], [x.lat, x.lng]) : 0), 0);
 

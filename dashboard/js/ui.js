@@ -646,7 +646,8 @@ HQ.brand = id => HQ.BRANDS.find(b => b.id === id) || {id, l: id || 'Overig', c: 
 HQ.brandTag = id => { const b = HQ.brand(id); return `<span class="tag"><i class="dot" style="color:${b.c}"></i>${esc(b.l)}</span>`; };
 HQ.greet = () => { const h = new Date().getHours(); return h < 6 ? 'Goedenacht' : h < 12 ? 'Goedemorgen' : h < 18 ? 'Goedemiddag' : 'Goedenavond'; };
 HQ.pct = (a, b) => (b > 0 ? Math.round(a / b * 100) : 0);
-HQ.meter = (a, b, over = false) => `<div class="meter${over || a > b ? ' over' : ''}" role="img" aria-label="${HQ.pct(a, b)} procent"><i style="width:${HQ.u.clamp(HQ.pct(a, b), 0, 100)}%"></i></div>`;
+/* budget: erover gaan is slecht (rood); doel (goal = true): erover gaan is goed */
+HQ.meter = (a, b, goal = false) => `<div class="meter${!goal && a > b ? ' over' : ''}${goal && b && a >= b ? ' hit' : ''}" role="img" aria-label="${HQ.pct(a, b)} procent"><i style="width:${HQ.u.clamp(HQ.pct(a, b), 0, 100)}%"></i></div>`;
 HQ.hashPick = (arr, salt = '') => {
   if (!arr.length) return null;
   let h = 0; const s = HQ.u.today() + salt;
