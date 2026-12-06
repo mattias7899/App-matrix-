@@ -27,7 +27,7 @@ export function createCanvas(width, height) {
 /**
  * Draws pattern `id` onto `canvas`.
  * @param {HTMLCanvasElement} canvas
- * @param {string} id   grid | checker | bars | gradient | motion | loading | missing | error
+ * @param {string} id   grid | checker | bars | gradient | motion | loading | missing | error | interactive
  * @param {{label?:string, time?:number, message?:string}} [o]
  *        label: surface or file name · time: ms (motion) · message: extra text (error)
  */
@@ -54,6 +54,8 @@ export function drawPattern(canvas, id, { label = '', time = 0, message = '' } =
       return status(ctx, W, H, '#3a0b0b', 'Media ontbreekt', label, 'Kies het bestand opnieuw');
     case 'error':
       return status(ctx, W, H, '#3a0b0b', 'Kan niet afspelen', label, message);
+    case 'interactive':
+      return status(ctx, W, H, '#0b2a3a', 'Interactief', label, message || 'Speelt live in de app');
     case 'grid':
     default:
       return grid(ctx, W, H, label);

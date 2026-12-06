@@ -129,11 +129,22 @@
           <p class="hint" data-m-when="mask">Dit vlak is een <b>masker</b>: het blijft zwart en dekt af wat eronder ligt.</p>
           <div id="m-media-info" class="model-info" hidden></div>
           <label class="file-btn" id="m-relink" hidden><input type="file" data-m-file="relink"><span>Bestand opnieuw koppelen…</span></label>
+          <div id="m-interactive" class="interactive-box" data-m-when="interactive" hidden>
+            <p id="m-app-desc" class="app-desc"></p>
+            <div id="m-app-params" class="app-params"></div>
+            <div class="sub-title">Reageert op</div>
+            <ul id="m-app-inputs" class="input-list"></ul>
+            <div class="row">
+              <button type="button" id="m-playmode" data-m-act="togglePlayMode" title="Met de muis of het aanraakscherm spelen in plaats van vlakken verslepen (I)">🎮 Speelmodus</button>
+              <button type="button" id="m-restart-app" data-m-act="restartApp" title="Het spel of effect opnieuw beginnen">↺ Opnieuw starten</button>
+            </div>
+            <p class="hint">Spelen met de muis of het aanraakscherm: zet de <b>speelmodus</b> aan (<kbd>I</kbd>) of verberg de bediening (<kbd>H</kbd>). Webcam en dieptecamera werken altijd.</p>
+          </div>
           <div class="grid2">
             <label class="field"><span>Dekking <output data-m-out="opacity"></output></span><input type="range" id="m-opacity" data-m-prop="opacity" min="0" max="1" step="0.01"></label>
             <label class="field"><span>Zachte rand <output data-m-out="feather"></output></span><input type="range" id="m-feather" data-m-prop="feather" min="0" max="0.5" step="0.005"></label>
           </div>
-          <div class="row">
+          <div class="row" data-m-when="picture">
             <button type="button" data-m-act="flipX" data-m-needs-sel title="Beeld horizontaal spiegelen">⇋ Spiegel H</button>
             <button type="button" data-m-act="flipY" data-m-needs-sel title="Beeld verticaal spiegelen">⇵ Spiegel V</button>
             <button type="button" data-m-act="rotate" data-m-needs-sel title="Beeld 90° draaien">⟳ 0°</button>
@@ -157,7 +168,7 @@
             <label class="check"><input type="checkbox" id="m-locked" data-m-prop="locked"><span>Vergrendeld</span></label>
             <label class="check" title="Zwart afdekken in plaats van een beeld tonen"><input type="checkbox" id="m-mask" data-m-prop="mask"><span>Masker (zwart)</span></label>
           </div>
-          <details class="sub">
+          <details class="sub" data-m-when="picture">
             <summary>Bijsnijden (een deel van het beeld tonen)</summary>
             <div class="grid4">
               <label class="field"><span>Links</span><input type="number" data-m-crop="x" min="0" max="99" step="0.5"><em>%</em></label>
@@ -492,6 +503,11 @@
             <button type="button" data-aid="focus" aria-pressed="false" title="Scherpstelbeeld (Esc = sluiten)">◎</button>
           </div>
           <select class="fp-select" data-m-source aria-label="Beeld van dit vlak"></select>
+          <div class="fp-row" data-m-when="interactive" hidden>
+            <button type="button" data-m-act="togglePlayMode" data-play-btn title="Speelmodus: met muis / aanraking spelen (I)">🎮 Speel</button>
+            <button type="button" data-m-act="restartApp" title="Opnieuw starten">↺</button>
+            <button type="button" data-m-act="openSensors" title="Webcam, dieptecamera en microfoon instellen">📷 Sensoren</button>
+          </div>
           <div class="fp-row">
             <label class="file-btn small" title="Video of afbeelding uploaden voor dit vlak"><input type="file" data-m-file="add"><span>⇪ Media</span></label>
             <button type="button" data-m-act="togglePlay" data-short>⏸</button>
@@ -556,6 +572,78 @@
   </div>
 
   <!-- ================================================================ windows -->
+  <dialog id="sensors" class="modal sensors-dialog" aria-labelledby="sensors-title">
+    <header class="modal-head">
+      <h2 id="sensors-title">Sensoren instellen</h2>
+      <button type="button" class="icon" data-close title="Sluiten (Esc)">✕</button>
+    </header>
+    <div class="modal-body">
+    <div class="sensor-tabs" role="tablist">
+      <button type="button" role="tab" data-sensor-tab="camera">📷 Webcam</button>
+      <button type="button" role="tab" data-sensor-tab="depth">📡 Dieptecamera</button>
+      <button type="button" role="tab" data-sensor-tab="sound">🎤 Microfoon</button>
+    </div>
+
+    <div class="sensor-pane" data-sensor-pane="camera">
+      <p class="sensor-status" data-sensor-status="camera"></p>
+      <div class="sensor-body">
+        <div class="sensor-view">
+          <canvas id="cam-preview" width="480" height="360" aria-label="Camerabeeld met de hoeken van het beamerbeeld"></canvas>
+          <p class="hint">Sleep de vier bolletjes naar de hoeken van het beamerbeeld zoals de camera ze ziet (1 = linksboven, 2 = rechtsboven, 3 = rechtsonder, 4 = linksonder). Gekleurd = hier ziet de camera iemand.</p>
+        </div>
+        <div class="sensor-controls">
+          <label class="field"><span>Camera</span><select id="cam-device" data-sensor-set="camera.deviceId"><option value="">Standaardcamera</option></select></label>
+          <div class="row"><button type="button" class="primary" id="cam-auto" title="Projecteert kort wit en zwart en zoekt het beamerbeeld in het camerabeeld">✨ Hoeken automatisch zoeken</button></div>
+          <div class="row"><button type="button" id="cam-reset-corners">Hele camerabeeld</button></div>
+          <label class="field"><span>Wat telt</span>
+            <select id="cam-mode" data-sensor-set="camera.mode">
+              <option value="motion">Beweging (aanbevolen)</option>
+              <option value="presence">Aanwezigheid (t.o.v. leeg beeld)</option>
+            </select>
+          </label>
+          <div class="row" id="cam-bg-row"><button type="button" id="cam-bg" title="Neem een foto van de lege ruimte (niemand in beeld)">📸 Leeg beeld vastleggen</button></div>
+          <label class="field"><span>Gevoeligheid <output id="cam-sens-out"></output></span><input type="range" id="cam-sens" data-sensor-set="camera.sensitivity" min="0" max="1" step="0.05"></label>
+          <p class="hint">Reageert het beeld op zichzelf (het geprojecteerde licht)? Zet de gevoeligheid lager, of hang de camera zo dat hij vooral de mensen ziet.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="sensor-pane" data-sensor-pane="depth" hidden>
+      <p class="sensor-status" data-sensor-status="depth"></p>
+      <div class="sensor-body">
+        <div class="sensor-view">
+          <canvas id="depth-preview" width="480" height="360" aria-label="Dieptebeeld met de hoeken van het beamerbeeld"></canvas>
+          <p class="hint">Leg een voorwerp (bijv. een doos) op elke hoek van het beamerbeeld en sleep de bolletjes erheen. Gekleurd = hier steekt iets boven de vloer of muur uit.</p>
+        </div>
+        <div class="sensor-controls">
+          <label class="field"><span>Adres van het hulpprogramma</span><input type="text" id="depth-url" data-sensor-set="depth.url" spellcheck="false"></label>
+          <div class="row"><button type="button" id="depth-bg" title="Meet de lege vloer of muur opnieuw (niemand in beeld)">📏 Lege vloer meten</button></div>
+          <div class="row"><button type="button" id="depth-reset-corners">Hele dieptebeeld</button></div>
+          <label class="field"><span>Vanaf hoogte <output id="depth-min-out"></output></span><input type="range" id="depth-min" data-sensor-set="depth.minMm" min="20" max="600" step="10"></label>
+          <label class="field"><span>Tot hoogte <output id="depth-max-out"></output></span><input type="range" id="depth-max" data-sensor-set="depth.maxMm" min="200" max="3000" step="50"></label>
+          <details class="sub">
+            <summary>Hulpprogramma starten (eenmalig installeren)</summary>
+            <ol class="steps-list">
+              <li>Installeer Python 3 (python.org).</li>
+              <li>Installeer het pakket voor je camera, bv. <code>pip install pyrealsense2</code> (RealSense), <code>pyk4a</code> (Azure Kinect), <code>pylibfreenect2</code> (Kinect v2), <code>freenect</code> (Kinect v1).</li>
+              <li>Start in de map <code>tools/depth-bridge</code>: <code>python depth_bridge.py</code></li>
+              <li>Zonder camera proberen: <code>python depth_bridge.py --camera simulate</code></li>
+            </ol>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <div class="sensor-pane" data-sensor-pane="sound" hidden>
+      <p class="sensor-status" data-sensor-status="sound"></p>
+      <div class="sound-meter" aria-label="Geluidsniveau"><div class="track"><div id="sound-level"></div></div><span id="sound-beat">●</span></div>
+      <label class="field"><span>Gevoeligheid <output id="sound-sens-out"></output></span><input type="range" id="sound-sens" data-sensor-set="sound.sensitivity" min="0" max="1" step="0.05"></label>
+      <p class="hint">Het balkje toont hoe hard het is; de stip licht op bij een tel (een duidelijke bas of klap). Effecten maken op elke tel een rimpel of glinstering, en Sterrenstof glinstert mee met het volume.</p>
+    </div>
+    </div>
+  </dialog>
+  <div id="calib-flash" hidden></div>
+
   <dialog id="welcome" class="modal welcome" aria-labelledby="welcome-title">
     <h2 id="welcome-title">Welkom bij Projection Mapping</h2>
     <p class="lead">Projecteer beelden precies op echte objecten. Waar wil je mee beginnen?</p>

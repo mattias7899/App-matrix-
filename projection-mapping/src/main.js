@@ -44,6 +44,9 @@ import { warpOf } from './mapper/warp.js';
 import { viewDoc, aidsSummary } from './mapper/aids.js';
 import { MediaLibrary } from './mapper/mediaLibrary.js';
 import { MapperRenderer } from './render/mapperRenderer.js';
+import { InteractiveEngine } from './interactive/engine.js';
+import { SensorHub } from './interactive/sensors/hub.js';
+import { SensorDialog } from './ui/sensorDialog.js';
 import { MapperOverlay } from './render/mapperOverlay.js';
 import { createMapperActions, createMapperUi } from './ui/mapperActions.js';
 import { MapperInteraction } from './ui/mapperInteraction.js';
@@ -99,7 +102,11 @@ function boot() {
   const runtime = new ModelRuntime();
   const media = new MediaLibrary({ onChange: () => requestFrame(), onNotice: (msg, kind) => toast(msg, { kind: kind || 'info', timeout: 8000 }) });
   const renderer = new SceneRenderer($('gl'));
-  const mapperRenderer = new MapperRenderer($('gl2d'), media);
+  // interactive content: sensors (webcam, depth camera, microphone) and the running apps
+  const sensorHub = new SensorHub();
+  const createCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const engine = new InteractiveEngine({ createCanvas, sensors: sensorHub });
+  const mapperRenderer = new MapperRenderer($('gl2d'), media, engine);
   const overlay = new AnchorOverlay($('overlay'));
   const mapperOverlay = new MapperOverlay($('overlay'));
   const service = new CalibrationService(store);
@@ -115,7 +122,12 @@ function boot() {
   const panel = new Panel({ store, actions, beamer, runtime, service, toast, app });
   const floating = new FloatingPanel({ store, actions, beamer });
   const exporter = createMapperExport({ mstore, renderer: mapperRenderer, media, toast });
-  const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer, exporter });
+  const mapperPanel = new MapperPanel({ store, mstore, mapper, actions, app, media, beamer, exporter, engine, hub: sensorHub });
+  /** Starts the sensors the visible interactive surfaces use, stops the others. */
+  const syncSensors = () => sensorHub.apply(mstore.doc.sensors, store.ui.mode === '2d' ? engine.wants() : {});
+  const sensorDialog = new SensorDialog({ mstore, mapper, hub: sensorHub, syncSensors, toast, frame: $('frame') });
+  mapperPanel.sensorDialog = sensorDialog;
+  sensorHub.onChange(() => requestFrame());
   const aids = new AidsUi({ store, mstore, app, mapper, canvas: $('aid') });
   const projects = new ProjectsUi({ store, mstore, app, runtime, renderer, mapperRenderer, toast, requestFrame });
   project.getName = () => projects.info().name; // project files are named after the project
@@ -152,6 +164,7 @@ function boot() {
     toggleUi: () => app.toggleUi(),
     toggleBeamer: () => beamer.toggle(),
     toggleBlackout: () => app.toggleBlackout(),
+    playPointer: (kind, x, y, id) => engine.pointer(kind, x, y, id),
   });
 
   /* ------------------------------------------------------------------ layout */
@@ -230,12 +243,18 @@ function boot() {
 
     if (is2d) {
       // T / S change what is projected, not the mapping (mapper/aids.js)
-      if (full) mapperRenderer.sync(viewDoc(mstore.doc, mstore.ui));
+      if (full) {
+        mapperRenderer.sync(viewDoc(mstore.doc, mstore.ui));
+        syncSensors();
+      }
       mapperRenderer.render(time);
-      if (full) mapperOverlay.draw({ doc: mstore.doc, mui: mstore.ui, ui: u, hud: mapperHudLines(mstore.doc, mstore.ui, u, media) });
+      // play mode (I): only the pictures, like H, but the panels stay
+      const overlayUi = mstore.ui.play ? { ...u, uiHidden: true } : u;
+      if (full) mapperOverlay.draw({ doc: mstore.doc, mui: mstore.ui, ui: overlayUi, hud: mapperHudLines(mstore.doc, mstore.ui, overlayUi, media) });
       // moving pictures: keep drawing every frame (only the WebGL view, not the panels)
       if (mapperRenderer.needsAnimation()) scheduleFrame();
     } else if (full) {
+      syncSensors(); // the sensors rest outside the 2D mapper
       if (runtime.sync(doc.model)) renderer.setMesh(runtime.current);
       const display = JSON.stringify(doc.display);
       if (display !== lastDisplay) {
@@ -441,6 +460,7 @@ function boot() {
     help,
     projects,
     mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer, exporter },
+    interactive: { engine, hub: sensorHub, dialog: sensorDialog },
   };
 }
 

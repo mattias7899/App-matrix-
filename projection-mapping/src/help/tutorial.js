@@ -214,7 +214,7 @@ export const TUTORIAL_2D = Object.freeze([
       '<p>Nog geen eigen beeld? Kies bij <b>Beeld</b> een ingebouwd testbeeld, zoals het dambord.</p>',
     target: ['#m-media-btn', '#m-source'],
     beamerTarget: ['.fp-body[data-mode="2d"] [data-m-source]', '.fp-body[data-mode="2d"] .file-btn'],
-    check: (ctx) => contentSurfaces(ctx).some((s) => s.source === 'media' || s.source === 'color' || s.pattern !== 'grid'),
+    check: (ctx) => contentSurfaces(ctx).some((s) => s.source === 'media' || s.source === 'color' || s.source === 'interactive' || s.pattern !== 'grid'),
     actions: [
       { id: 'upload', label: '⇪ Kies video / afbeelding…' },
       { id: 'checker', label: 'Dambord als testbeeld' },
@@ -256,6 +256,19 @@ export const TUTORIAL_2D = Object.freeze([
     optional: true,
     check: (ctx) => surfacesOf(ctx).some((s) => s.mask),
     actions: [{ id: 'addMask', label: '＋ Masker (M)' }],
+  },
+  {
+    id: 'interactive',
+    title: 'Interactief: beeld dat reageert',
+    body:
+      '<p>Een vlak kan ook <b>interactieve inhoud</b> tonen: kies bij <b>Beeld</b> een effect (Waterrimpels, Bladeren, Vissenvijver, Sterrenstof) of een spelletje (Ballonnen knallen, Vuurvliegjes vangen). De instellingen verschijnen eronder.</p>' +
+      '<p>Kies per vlak waarop het reageert: <b>muis / aanraakscherm</b>, <b>webcam</b>, <b>dieptecamera</b> of <b>geluid</b>. Bij een camera stel je met <b>Instellen…</b> de hoeken in — <b>✨ Hoeken automatisch zoeken</b> doet dat voor je.</p>' +
+      '<p>Zelf proberen met de muis: zet de <b>🎮 Speelmodus</b> aan (<kbd>I</kbd>) en klik op het beeld.</p>',
+    target: ['#m-source', '#m-interactive'],
+    beamerTarget: ['.fp-body[data-mode="2d"] [data-m-source]'],
+    optional: true,
+    check: (ctx) => contentSurfaces(ctx).some((s) => s.source === 'interactive'),
+    actions: [{ id: 'interactive', label: '💧 Probeer Waterrimpels' }],
   },
   hideStep('worden alleen je beelden geprojecteerd'),
   SAVE,

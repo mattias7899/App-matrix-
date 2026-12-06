@@ -12,6 +12,7 @@ export const WORKFLOW = Object.freeze({
     'Leg over elk deel van je object een vlak (<kbd>N</kbd>), sleep de hoeken erop en werk ze af met de pijltjestoetsen.',
     'Zet op elk vlak een video of afbeelding (<b>⇪ Upload</b>), of een testbeeld.',
     'Gebogen delen krijgen een raster (<kbd>G</kbd>); licht dat ernaast valt dek je af met een masker (<kbd>M</kbd>).',
+    'Interactief? Kies bij <b>Beeld</b> een effect of spelletje en vink aan waarop het reageert (muis, webcam, dieptecamera, geluid).',
     'Druk <kbd>H</kbd>: alleen je beelden blijven over.',
     'Animatie op maat? Exporteer het sjabloon of een After Effects- of Blender-pakket (<b>7 Export</b>).',
   ],
@@ -62,6 +63,21 @@ export const FAQ = Object.freeze([
   {
     q: 'Het beeld binnen een vlak is vreemd vervormd',
     a: 'Controleer de volgorde van de hoeken: punt 1 linksboven, 2 rechtsboven, dan de onderste rij. Een vlak waarvan de hoeken elkaar kruisen kleurt rood en wordt zonder perspectief getekend. Voor gebogen vlakken gebruik je een raster (<kbd>G</kbd>).',
+    mode: '2d',
+  },
+  {
+    q: 'De webcam of microfoon start niet',
+    a: 'Sta de camera of microfoon toe via het slotje links van het adres en open de app via <b>http://127.0.0.1:8080</b> (of https): vanaf een gewoon bestand of een ander adres weigert de browser vaak de toegang. Een camera die al in een ander programma open staat (Teams, Zoom) is bezet.',
+    mode: '2d',
+  },
+  {
+    q: 'Het interactieve beeld reageert op zichzelf of op niemand',
+    a: 'Open <b>Instellen…</b> bij de webcam: gekleurd is waar de camera iemand ziet. Klopt het geel kader niet met het beamerbeeld, druk dan op <b>✨ Hoeken automatisch zoeken</b> of sleep de hoeken. Reageert het op het geprojecteerde licht zelf, zet de <b>gevoeligheid</b> lager of hang de camera zo dat hij vooral de mensen ziet. Gebruik <b>Aanwezigheid</b> als mensen stil staan.',
+    mode: '2d',
+  },
+  {
+    q: 'De dieptecamera verbindt niet',
+    a: 'De browser kan een Kinect of RealSense niet zelf uitlezen: start het hulpprogramma <code>tools/depth-bridge/depth_bridge.py</code> (Python 3 en het pakket voor je camera, zie <b>Instellen…</b> ▸ Dieptecamera). Testen zonder camera: <code>python depth_bridge.py --camera simulate</code>.',
     mode: '2d',
   },
   {

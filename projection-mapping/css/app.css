@@ -2001,3 +2001,186 @@ button.choice em {
   display: block !important;
   color: var(--dim);
 }
+
+/* ------------------------------------------------------------------ interactive content */
+
+.interactive-box {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+
+.interactive-box[hidden] {
+  display: none;
+}
+
+.app-desc {
+  margin: 0 0 8px;
+  color: var(--text);
+}
+
+.sub-title {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.input-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.input-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+}
+
+.input-list .check {
+  flex: 1;
+  margin: 0;
+}
+
+.input-list .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+
+.dot.on {
+  background: var(--ok);
+}
+
+.dot.starting {
+  background: var(--warn);
+}
+
+.dot.error {
+  background: var(--bad);
+}
+
+.input-list button {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.input-state {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+button.active[data-m-act='togglePlayMode'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+dialog.sensors-dialog {
+  width: min(900px, calc(100vw - 32px));
+}
+
+.sensor-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.sensor-tabs button[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.sensor-status {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--panel-3);
+}
+
+.sensor-status.error {
+  color: var(--bad);
+}
+
+.sensor-status.on {
+  color: var(--ok);
+}
+
+.sensor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .sensor-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sensor-view canvas {
+  width: 100%;
+  height: auto;
+  background: #000;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.sound-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 12px;
+}
+
+.sound-meter .track {
+  flex: 1;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+#sound-level {
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ok), var(--warn) 70%, var(--bad));
+}
+
+#sound-beat {
+  color: var(--dim);
+  font-size: 18px;
+}
+
+#sound-beat.on {
+  color: var(--select);
+}
+
+.steps-list {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+
+.steps-list li {
+  margin: 3px 0;
+}
+
+#calib-flash {
+  position: fixed;
+  z-index: 10000;
+  background: #fff;
+  pointer-events: none;
+}
+
+#calib-flash.black {
+  background: #000;
+}

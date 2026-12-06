@@ -9,6 +9,7 @@
  *   selectedPoint  point index | null   (null = the whole surface: arrow keys move all points)
  *   hoverSurfaceId, hoverPoint, dragging, snapTarget, busy, savedAt, playing
  *   testAll, solo  alignment aids (T / S, see mapper/aids.js): change what is projected only
+ *   play           play mode (I): mouse / touch on the picture goes to the interactive content
  */
 
 import {
@@ -27,6 +28,9 @@ import {
   MAX_GRID,
 } from '../mapper/surfaces.js';
 import { flattenSurface, resampleSurface } from '../mapper/warp.js';
+import { findApp, appParams } from '../interactive/catalog.js';
+import { cleanParam } from '../interactive/params.js';
+import { normalizeSensors } from '../interactive/sensorsModel.js';
 import { saveMapping, loadMapping } from '../storage/persistence.js';
 
 export function createMapperUi() {
@@ -42,6 +46,7 @@ export function createMapperUi() {
     playing: true,
     testAll: false, // T: the alignment grid on every surface
     solo: false, // S: only the selected surface is projected
+    play: false, // I: play with the interactive content using the mouse / touch screen
   };
 }
 
@@ -291,8 +296,43 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
       if (!Object.keys(clean).length) return;
       update(s.id, (x) => Object.assign(x, clean), { history: `prop:${s.id}:${Object.keys(clean).join(',')}` });
     },
+    /* -------------------------------------------------------------- interactive content */
+    /** One setting of the selected surface's interactive content (sliders: one undo step). */
+    setAppParam(id, value) {
+      const s = selected();
+      if (!s || s.source !== 'interactive') return;
+      const app = findApp(s.app);
+      const p = app && app.params.find((x) => x.id === id);
+      if (!p) return;
+      update(
+        s.id,
+        (x) => {
+          const cur = appParams(x.app, x.appParams[x.app]);
+          x.appParams = { ...x.appParams, [x.app]: { ...cur, [id]: cleanParam(p, value) } };
+        },
+        { history: `param:${s.id}:${s.app}:${id}` },
+      );
+    },
+    /** What the selected surface's content reacts to: pointer | camera | depth | sound. */
+    setInput(kind, on) {
+      const s = selected();
+      if (s && kind in s.inputs) update(s.id, (x) => (x.inputs = { ...x.inputs, [kind]: !!on }));
+    },
+    /** Sensor settings (doc.sensors), e.g. setSensors('camera', { sensitivity: 0.6 }). */
+    setSensors(kind, patch, opts) {
+      mstore.updateDoc((d) => {
+        const cur = normalizeSensors(d.sensors);
+        cur[kind] = { ...cur[kind], ...patch };
+        d.sensors = normalizeSensors(cur);
+      }, opts);
+    },
+    togglePlayMode(on = !mstore.ui.play) {
+      mstore.updateUi({ play: !!on });
+      toast(on ? 'Speelmodus aan: speel met de muis of het aanraakscherm op het beeld. I = terug naar bewerken.' : 'Speelmodus uit: je kunt de vlakken weer verslepen.', { timeout: 3500 });
+    },
+
     /**
-     * What the selected surface shows: 'pattern:<id>' | 'color' | 'media:<mediaId>'.
+     * What the selected surface shows: 'pattern:<id>' | 'color' | 'media:<mediaId>' | 'app:<appId>'.
      */
     setSource(value) {
       const s = selected();
@@ -304,6 +344,9 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
           x.pattern = arg;
         } else if (kind === 'color') {
           x.source = 'color';
+        } else if (kind === 'app' && findApp(arg)) {
+          x.source = 'interactive';
+          x.app = arg;
         } else if (kind === 'media' && d.media.some((m) => m.id === arg)) {
           x.source = 'media';
           x.mediaId = arg;

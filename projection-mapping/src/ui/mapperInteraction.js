@@ -8,7 +8,8 @@
  *   drag inside a surface ..... move the whole surface
  *   Shift + drag .............. 5× finer
  *   click on empty space ...... deselect
- * Nothing reacts to the mouse while the interface is hidden (H): you would be editing blind.
+ * Nothing is edited with the mouse while the interface is hidden (H) or in play mode (I): then
+ * mouse and touch go to the interactive content on the picture (deps.playPointer).
  */
 
 import { warpOf, outlinePolygon, pointInPolygon, snapPx } from '../mapper/warp.js';
@@ -31,7 +32,8 @@ export const SHORTCUTS_2D = [
   ['T', 'Testbeeld op alle vlakken aan/uit'],
   ['S', 'Solo: alleen het geselecteerde vlak projecteren'],
   ['B', 'Blackout: hele beeld zwart aan/uit'],
-  ['H', 'Interface en hendels verbergen / tonen'],
+  ['I', 'Speelmodus: met muis / aanraking spelen met interactieve inhoud'],
+  ['H', 'Interface en hendels verbergen / tonen (muis speelt dan mee)'],
   ['F', 'Fullscreen (Beamer Mode) aan/uit'],
   ['Ctrl+Z / Ctrl+Shift+Z', 'Ongedaan maken / opnieuw'],
   ['Ctrl+S', 'Mapping opslaan (localStorage)'],
@@ -50,6 +52,8 @@ export class MapperInteraction {
    * @param {() => void} deps.toggleUi
    * @param {() => void} deps.toggleBeamer
    * @param {() => void} [deps.toggleBlackout]
+   * @param {(kind:string, x:number, y:number, id:number) => boolean} [deps.playPointer]
+   *        mouse / touch for interactive content (projector px); true when it was taken
    */
   constructor(deps) {
     Object.assign(this, deps);
@@ -66,6 +70,17 @@ export class MapperInteraction {
 
   get active() {
     return this.appStore.ui.mode === '2d';
+  }
+
+  /** Mouse and touch play with the content instead of editing (H or play mode). */
+  get playing() {
+    return !!(this.appStore.ui.uiHidden || this.mstore.ui.play);
+  }
+
+  play(kind, e) {
+    if (!this.playPointer) return false;
+    const [x, y] = this.toProjector(e);
+    return this.playPointer(kind, x, y, e.pointerId);
   }
 
   /* ------------------------------------------------------------------ coordinates & hits */
@@ -134,7 +149,14 @@ export class MapperInteraction {
   /* ------------------------------------------------------------------ pointer */
 
   onPointerDown(e) {
-    if (!this.active || e.button !== 0 || this.appStore.ui.uiHidden) return;
+    if (!this.active || e.button !== 0) return;
+    if (this.playing) {
+      if (this.play('down', e)) {
+        this.surface.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      }
+      return;
+    }
     const p = this.toProjector(e);
     const handle = this.hitHandle(p);
     const sid = this.mstore.ui.selectedId;
@@ -161,6 +183,11 @@ export class MapperInteraction {
 
   onPointerMove(e) {
     if (!this.active) return;
+    if (this.playing && !this.drag) {
+      this.play('move', e);
+      if (this.surface.style.cursor) this.surface.style.cursor = '';
+      return;
+    }
     const p = this.toProjector(e);
     const d = this.drag;
     if (d) {
@@ -194,6 +221,7 @@ export class MapperInteraction {
   }
 
   onPointerUp(e) {
+    if (this.active) this.play('up', e);
     if (this.drag) {
       this.drag = null;
       this.surface.classList.remove('dragging');
@@ -263,7 +291,8 @@ export class MapperInteraction {
         a.selectRelativeSurface(key === 'PageDown' ? 1 : -1);
         return;
       case 'Escape':
-        a.deselect();
+        if (this.mstore.ui.play) a.togglePlayMode(false);
+        else a.deselect();
         return;
       case 'Delete':
       case 'Backspace':
@@ -282,6 +311,9 @@ export class MapperInteraction {
     switch (key.toLowerCase()) {
       case 'h':
         this.toggleUi();
+        return;
+      case 'i':
+        a.togglePlayMode();
         return;
       case 'f':
         this.toggleBeamer();

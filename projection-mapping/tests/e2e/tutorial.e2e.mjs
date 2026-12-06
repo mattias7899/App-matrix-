@@ -10,7 +10,7 @@
  *      card must move on by itself: the resolution, the focus chart (checked in its pixels, and
  *      it must block editing until Esc), Beamer Mode, the four corners dragged where the ring
  *      points, the arrow keys, a test picture, a second quad, a bent grid, a mask (the projected
- *      pixels must be black under it), H twice, a project name; the export step is skipped and
+ *      pixels must be black under it), interactive water (then undone), H twice, a project name; the export step is skipped and
  *      "Afsluiten" switches the tutorial off,
  *   3. the tutorial on and off (🎓, ✕, –, the help window, a step chosen in the help window) and
  *      the explanations in the panels on and off,
@@ -391,7 +391,20 @@ try {
     const [under, beside] = await sample(page, [centre, outside]);
     assert.ok(black(under), `under the mask: ${under}`);
     assert.ok(white(beside), `the grid next to the mask: ${beside}`);
+    // interactive content: "do it for me" puts water ripples on the grid; a done step stays done,
+    // so Ctrl+Z brings the white grid back for the steps that follow
+    await waitStep(page, 'interactive');
+    await cardAction(page, 'interactive');
+    let ia = await mstate(page);
+    const water = ia.doc.surfaces.find((x) => x.id === gridId);
+    assert.equal(water.source, 'interactive');
+    assert.equal(water.app, 'water');
+    await page.waitForSelector('#floating [data-m-when="interactive"]', { state: 'visible' }); // Beamer Mode: in the floating panel
     await waitStep(page, 'hide');
+    await page.keyboard.press('Control+z');
+    ia = await mstate(page);
+    assert.equal(ia.doc.surfaces.find((x) => x.id === gridId).source, 'color');
+    assert.ok((await tut(page)).done.includes('interactive'));
     return `mask black (${under.slice(0, 3)}), grid beside it white`;
   });
 
@@ -443,7 +456,7 @@ try {
     await nextFrame(page);
     assert.equal(await page.isVisible('#tutorial'), false);
     assert.equal(await page.isVisible('#tut-pill'), true);
-    assert.match(await page.textContent('#tut-pill'), /Stap 1\/14/);
+    assert.match(await page.textContent('#tut-pill'), /Stap 1\/15/);
     await page.click('#tut-pill');
     await nextFrame(page);
     assert.equal(await page.isVisible('#tutorial'), true);

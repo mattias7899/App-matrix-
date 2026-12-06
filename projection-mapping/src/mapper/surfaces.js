@@ -7,6 +7,7 @@
  *    surfaces: [ Surface ],             drawing order: first = bottom layer, last = on top
  *    media:    [ Media ],               uploaded files used by the surfaces (blobs in IndexedDB)
  *    display:  { … }                    outlines, diagonal cross, labels, snapping …
+ *    sensors:  { camera, depth, sound } webcam / depth camera / microphone settings
  *  }
  *
  *  Surface {
@@ -14,8 +15,11 @@
  *    cols, rows: 2…12                   control points per row / column (a quad is 2 × 2)
  *    points: [[x, y], …]                row-major, projector pixels (pixel centres at .5)
  *    interpolation: 'smooth'|'linear'   mesh-warp interpolation between grid points
- *    source: 'pattern'|'color'|'media'  what is shown; the other settings are kept for later:
+ *    source: 'pattern'|'color'|'media'|'interactive'  what is shown; the other settings are kept:
  *    pattern: 'grid', color: '#ffffff', mediaId: 'm…' | null
+ *    app: 'water'                       interactive content (interactive/catalog.js)
+ *    appParams: { water: {…}, … }       its settings, per app (switching back keeps them)
+ *    inputs: { pointer, camera, depth, sound }   what the interactive content reacts to
  *    opacity 0…1, feather 0…0.5 (soft edge, fraction of the surface)
  *    crop: [x, y, w, h]                 part of the picture that is shown (fractions)
  *    flipX, flipY, rotation 0|90|180|270
@@ -28,6 +32,9 @@
  */
 
 import { snapPx, resampleSurface } from './warp.js';
+import { APP_IDS, DEFAULT_APP, DEFAULT_INPUTS, normalizeInputs, findApp } from '../interactive/catalog.js';
+import { normalizeParams } from '../interactive/params.js';
+import { defaultSensors, normalizeSensors } from '../interactive/sensorsModel.js';
 
 export const MAPPER_SCHEMA = 'projection-mapping-2d';
 export const MAPPER_VERSION = 1;
@@ -68,6 +75,7 @@ export function createDefaultMapperDoc(projector = { width: 1920, height: 1080 }
     surfaces: [],
     media: [],
     display: { ...DEFAULT_MAPPER_DISPLAY },
+    sensors: defaultSensors(),
   };
   doc.surfaces.push(makeSurface(doc));
   return doc;
@@ -127,6 +135,9 @@ export function makeSurface(doc, { cols = 2, rows = 2, rect = defaultRect(doc), 
     pattern: 'grid',
     color: '#ffffff',
     mediaId: null,
+    app: DEFAULT_APP,
+    appParams: {},
+    inputs: { ...DEFAULT_INPUTS },
     opacity: 1,
     feather: 0,
     crop: [0, 0, 1, 1],
@@ -239,7 +250,7 @@ export function normalizeMapperDoc(raw) {
   const pr = raw.projector || {};
   const W = Math.round(num(pr.width, 1920, 16, 16384));
   const H = Math.round(num(pr.height, 1080, 16, 16384));
-  const doc = { schema: MAPPER_SCHEMA, version: MAPPER_VERSION, projector: { width: W, height: H }, surfaces: [], media: [], display: {} };
+  const doc = { schema: MAPPER_SCHEMA, version: MAPPER_VERSION, projector: { width: W, height: H }, surfaces: [], media: [], display: {}, sensors: normalizeSensors(raw.sensors) };
 
   const media = Array.isArray(raw.media) ? raw.media : [];
   const mediaIds = new Set();
@@ -276,7 +287,7 @@ export function normalizeMapperDoc(raw) {
     crop[3] = Math.max(0.01, Math.min(crop[3], 1 - crop[1]));
     const mask = !!s.mask;
     const mediaId = !mask && typeof s.mediaId === 'string' && mediaIds.has(s.mediaId) ? s.mediaId : null;
-    let source = mask ? 'color' : oneOf(s.source, ['pattern', 'color', 'media'], 'pattern');
+    let source = mask ? 'color' : oneOf(s.source, ['pattern', 'color', 'media', 'interactive'], 'pattern');
     if (source === 'media' && !mediaId) source = 'pattern';
     doc.surfaces.push({
       id,
@@ -289,6 +300,9 @@ export function normalizeMapperDoc(raw) {
       pattern: oneOf(s.pattern, PATTERNS.map((p) => p.id), 'grid'),
       color: mask ? MASK_COLOR : hex(s.color, '#ffffff'),
       mediaId,
+      app: oneOf(s.app, APP_IDS, DEFAULT_APP),
+      appParams: cleanAppParams(s.appParams),
+      inputs: normalizeInputs(s.inputs),
       opacity: num(s.opacity, 1, 0, 1),
       feather: num(s.feather, 0, 0, 0.5),
       crop,
@@ -314,6 +328,14 @@ export function normalizeMapperDoc(raw) {
     selectedColor: hex(d.selectedColor, DEFAULT_MAPPER_DISPLAY.selectedColor),
   };
   return doc;
+}
+
+/** Stored settings per app: only known apps, each checked against its schema. */
+function cleanAppParams(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of APP_IDS) if (raw[id] && typeof raw[id] === 'object') out[id] = normalizeParams(findApp(id).params, raw[id]);
+  return out;
 }
 
 /** Short type description: "Quad", "Raster 3 × 3", "Masker" or "Masker 3 × 3". */

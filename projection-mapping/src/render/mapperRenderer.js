@@ -59,10 +59,13 @@ export class MapperRenderer {
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {import('../mapper/mediaLibrary.js').MediaLibrary} media
+   * @param {import('../interactive/engine.js').InteractiveEngine} [interactive]
    */
-  constructor(canvas, media) {
+  constructor(canvas, media, interactive = null) {
     this.canvas = canvas;
     this.media = media;
+    this.interactive = interactive;
+    this.liveTextures = new Map(); // surface id → { texture, canvas } of interactive content
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setClearColor(0x000000, 1);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // no colour conversion
@@ -97,6 +100,7 @@ export class MapperRenderer {
     const seen = new Set();
     const usedPatterns = new Set();
     const usedMedia = new Set();
+    const usedLive = new Set();
     doc.surfaces.forEach((s, order) => {
       seen.add(s.id);
       const item = this.items.get(s.id) || this.createItem(s.id);
@@ -107,7 +111,7 @@ export class MapperRenderer {
         this.setGeometry(item, tessellate(warp, s));
         item.warp = warp;
       }
-      const pic = this.picture(s, doc, usedPatterns, usedMedia);
+      const pic = this.picture(s, doc, usedPatterns, usedMedia, usedLive);
       item.video = pic.video || null;
       item.motion = !!pic.motion;
       const u = item.material.uniforms;
@@ -140,6 +144,13 @@ export class MapperRenderer {
         this.mediaTextures.delete(id);
       }
     }
+    for (const [id, l] of this.liveTextures) {
+      if (!usedLive.has(id)) {
+        l.texture.dispose();
+        this.liveTextures.delete(id);
+      }
+    }
+    if (this.interactive) this.interactive.retain(usedLive);
   }
 
   createItem(id) {
@@ -191,8 +202,15 @@ export class MapperRenderer {
   }
 
   /** What a surface shows: { texture | color, video?, motion?, plain? }. */
-  picture(s, doc, usedPatterns, usedMedia) {
+  picture(s, doc, usedPatterns, usedMedia, usedLive = new Set()) {
     if (s.source === 'color') return { color: hexToRgb(s.color) };
+    if (s.source === 'interactive') {
+      // interactive content is drawn in the surface's own rectangle: no crop, mirror or rotation
+      if (!this.interactive) return { texture: this.pattern('interactive', s.app, '', usedPatterns), plain: true };
+      usedLive.add(s.id);
+      const rec = this.interactive.ensure(s, doc);
+      return { texture: this.liveTexture(s.id, rec.canvas), motion: true, plain: true };
+    }
     if (s.source === 'media' && s.mediaId) {
       const meta = doc.media.find((m) => m.id === s.mediaId);
       const entry = this.media.get(s.mediaId);
@@ -228,6 +246,23 @@ export class MapperRenderer {
     return p.texture;
   }
 
+  liveTexture(id, canvas) {
+    let l = this.liveTextures.get(id);
+    if (l && l.canvas !== canvas) {
+      l.texture.dispose();
+      l = null;
+    }
+    if (!l) {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.generateMipmaps = false;
+      texture.minFilter = THREE.LinearFilter;
+      l = { texture, canvas };
+      this.liveTextures.set(id, l);
+    }
+    return l.texture;
+  }
+
   mediaTexture(entry) {
     let rec = this.mediaTextures.get(entry.id);
     if (rec && rec.element !== entry.element) {
@@ -260,7 +295,7 @@ export class MapperRenderer {
 
   /* ------------------------------------------------------------------ drawing */
 
-  /** True while something on screen moves (playing video, animated test pattern). */
+  /** True while something on screen moves (playing video, animated test pattern, interactive content). */
   needsAnimation() {
     for (const item of this.items.values()) {
       if (!item.mesh.visible) continue;
@@ -275,6 +310,10 @@ export class MapperRenderer {
       if (!p.animated) continue;
       drawPattern(p.canvas, 'motion', { time: time - this.startTime });
       p.texture.needsUpdate = true;
+    }
+    if (this.interactive && this.liveTextures.size) {
+      this.interactive.step(time);
+      for (const l of this.liveTextures.values()) l.texture.needsUpdate = true;
     }
     this.renderer.render(this.scene, this.camera);
   }

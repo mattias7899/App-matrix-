@@ -19,6 +19,8 @@
  */
 
 import { PATTERNS, MAX_GRID, surfaceKind } from '../mapper/surfaces.js';
+import { APPS, KINDS, findApp } from '../interactive/catalog.js';
+import { InteractivePanel } from './interactivePanel.js';
 import { warpOf } from '../mapper/warp.js';
 import { MEDIA_ACCEPT } from '../mapper/mediaLibrary.js';
 import { SHORTCUTS_2D } from './mapperInteraction.js';
@@ -40,6 +42,7 @@ export function pointName(s, i) {
 
 export function sourceValue(s) {
   if (s.source === 'media' && s.mediaId) return `media:${s.mediaId}`;
+  if (s.source === 'interactive') return `app:${s.app}`;
   if (s.source === 'color') return 'color';
   return `pattern:${s.pattern}`;
 }
@@ -51,6 +54,10 @@ export function sourceLabel(s, doc) {
     return m ? `${m.kind === 'video' ? '▶' : '▣'} ${m.name}` : 'media ontbreekt';
   }
   if (s.source === 'color') return `kleur ${s.color}`;
+  if (s.source === 'interactive') {
+    const app = findApp(s.app);
+    return app ? `${app.icon} ${app.name}` : s.app;
+  }
   const p = PATTERNS.find((x) => x.id === s.pattern);
   return p ? p.name : s.pattern;
 }
@@ -75,6 +82,7 @@ export class MapperPanel {
     this.sourceKey = null; // options of the picture-source dropdowns not built yet
     this.surfaceOptionsKey = null;
     this.bind();
+    this.interactive = new InteractivePanel({ mstore: this.mstore, mapper: this.mapper, hub: this.hub, openSensors: (k) => this.sensorDialog && this.sensorDialog.open(k) });
     $('m-shortcuts').innerHTML = SHORTCUTS_2D.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
     const info = savedMappingInfo();
     if (info) this.mstore.updateUi({ savedAt: info.savedAt });
@@ -110,6 +118,12 @@ export class MapperPanel {
       fitFrame: () => m.fitFrame(),
       resetCrop: () => m.resetCrop(),
       togglePlay: () => m.togglePlay(),
+      togglePlayMode: () => m.togglePlayMode(),
+      restartApp: () => {
+        const s = selected();
+        if (s && this.engine) this.engine.restart(s.id);
+      },
+      openSensors: () => this.sensorDialog && this.sensorDialog.open('camera'),
       restartVideos: () => m.restartVideos(),
       toggleMute: () => m.toggleMute(),
       toggleDiagonals: () => m.setDisplay({ showDiagonals: !mstore.doc.display.showDiagonals }),
@@ -336,7 +350,10 @@ export class MapperPanel {
     for (const el of this.all('[data-m-prop="visible"], [data-m-prop="locked"]')) el.disabled = !s;
     // uploading without a selection makes a new quad; a mask is always black (no picture)
     for (const el of this.all('input[type="file"][data-m-file="add"]')) el.disabled = !!(s && s.mask);
-    if (!s) return;
+    if (!s) {
+      for (const el of this.all('[data-m-when="interactive"]')) el.hidden = true;
+      return;
+    }
 
     setValue($('m-name'), s.name);
 
@@ -354,7 +371,8 @@ export class MapperPanel {
 
     this.renderSourceSelects(doc, s);
     const mask = !!s.mask;
-    const when = { color: s.source === 'color' && !mask, content: !mask, mask };
+    const live = s.source === 'interactive' && !mask;
+    const when = { color: s.source === 'color' && !mask, content: !mask, mask, interactive: live, picture: !live };
     for (const el of this.all('[data-m-when]')) el.hidden = !when[el.dataset.mWhen];
     // a mask is always black: no picture to choose
     for (const el of this.all('select[data-m-source]')) el.disabled = mask;
@@ -382,6 +400,11 @@ export class MapperPanel {
     for (const b of this.all('button[data-m-act="rotate"]')) setText(b, `⟳ ${s.rotation}°`);
 
     this.renderMediaInfo(doc, s);
+    this.interactive.render(s);
+    for (const b of this.all('button[data-m-act="togglePlayMode"]')) {
+      b.classList.toggle('active', !!ui.play);
+      b.setAttribute('aria-pressed', String(!!ui.play));
+    }
   }
 
   /** The picture-source dropdowns: test patterns, plain colour and the uploaded media. */
@@ -391,7 +414,11 @@ export class MapperPanel {
       this.sourceKey = key;
       const pats = PATTERNS.map((p) => `<option value="pattern:${p.id}">${esc(p.name)}</option>`).join('');
       const media = doc.media.map((m) => `<option value="media:${esc(m.id)}">${m.kind === 'video' ? '▶ ' : '▣ '}${esc(m.name)}</option>`).join('');
+      const apps = Object.entries(KINDS)
+        .map(([kind, label]) => `<optgroup label="Interactief — ${label}">${APPS.filter((a) => a.kind === kind).map((a) => `<option value="app:${a.id}">${a.icon} ${esc(a.name)}</option>`).join('')}</optgroup>`)
+        .join('');
       const html =
+        apps +
         `<optgroup label="Ingebouwde testbeelden">${pats}</optgroup>` +
         '<optgroup label="Effen"><option value="color">Effen kleur</option></optgroup>' +
         (media ? `<optgroup label="Media (geüpload)">${media}</optgroup>` : '');

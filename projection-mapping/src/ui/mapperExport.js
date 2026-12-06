@@ -186,8 +186,10 @@ export function createMapperExport({ mstore, renderer, media = null, toast }) {
     } else {
       script = { name: BLENDER_SCRIPT_NAME, data: generateBlenderMapperScript(plan) };
     }
-    const missing = plan.files.filter((f) => f.role === 'status').map((f) => f.label || '?');
+    const missing = plan.files.filter((f) => f.role === 'status' && f.status !== 'interactive').map((f) => f.label || '?');
     if (missing.length) extra.push('', `Niet in deze browser gevonden (vervangen door een testbeeld): ${missing.join(', ')}`);
+    const live = plan.files.filter((f) => f.status === 'interactive').map((f) => f.label);
+    if (live.length) extra.push('', `Interactieve inhoud speelt alleen live in de app; in de export staat een stilstaand naambord: ${live.join(', ')}`);
     const files = [script, { name: 'LEESMIJ.txt', data: readme(target, plan, extra) }, ...(await filesFor(doc, plan, blobs))];
     const zip = await createZip(files.map((f) => ({ name: `${folder}/${f.name}`, data: f.data })));
     downloadBlob(`${folder}.zip`, zip);

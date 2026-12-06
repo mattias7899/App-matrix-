@@ -361,6 +361,13 @@ export class HelpUi {
         mapper.setSource('pattern:checker');
         break;
       }
+      case 'interactive': {
+        const s = cornerSurface(this.context());
+        if (!s) mapper.addQuad();
+        else mapper.selectSurface(s.id, null);
+        mapper.setSource('app:water');
+        break;
+      }
       case 'hide':
         app.toggleUi();
         break;

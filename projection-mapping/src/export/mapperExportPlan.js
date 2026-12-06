@@ -9,6 +9,7 @@
  */
 
 import { PATTERNS } from '../mapper/surfaces.js';
+import { findApp } from '../interactive/catalog.js';
 import { warpOf } from '../mapper/warp.js';
 import { contentSize } from '../mapper/exportGeometry.js';
 import { PLAIN_PICTURE } from '../mapper/pictureTransform.js';
@@ -91,6 +92,13 @@ export function planMapperExport(doc, { hasMedia = () => true, fps = DEFAULT_FPS
         const f = file(`missing|${s.mediaId}`, () => ({ path: unique(`ontbreekt-${safeName(splitExt(name).base, 'media')}`, '.png'), role: 'status', status: 'missing', label: name, kind: 'image' }));
         picture = { type: 'file', file: f.path, kind: 'image', missing: name || '?' };
       }
+    } else if (s.source === 'interactive') {
+      // live content cannot be exported: a still with its name marks the surface
+      plain = true;
+      const app = findApp(s.app);
+      const name = app ? app.name : s.app;
+      const f = file(`interactive|${name}`, () => ({ path: unique(`interactief-${safeName(name, 'inhoud')}`, '.png'), role: 'status', status: 'interactive', label: name, kind: 'image' }));
+      picture = { type: 'file', file: f.path, kind: 'image', interactive: name };
     } else {
       const p = PATTERNS.find((x) => x.id === s.pattern) || PATTERNS[0];
       const label = p.id === 'grid' ? s.name : '';

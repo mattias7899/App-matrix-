@@ -65,7 +65,7 @@ Daarna opent de app in het project en de modus waarin je gebleven was.
 
 ### De tutorial: stap voor stap
 
-Een kaartje in beeld vertelt per stap wat je moet doen: 14 stappen in de 2D-modus en 13 in de 3D-modus.
+Een kaartje in beeld vertelt per stap wat je moet doen: 15 stappen in de 2D-modus en 13 in de 3D-modus.
 
 - **Hij kijkt mee.** De app herkent wat je doet. Heb je bijvoorbeeld de vier hoeken versleept, dan staat er *✓ Gelukt!* en gaat het kaartje na een seconde vanzelf naar de volgende stap.
   Een balk toont hoe ver je binnen een stap bent ("2 van 4 hoeken versleept"). Wat je al gedaan hebt, slaat hij over.
@@ -73,15 +73,15 @@ Een kaartje in beeld vertelt per stap wat je moet doen: 14 stappen in de 2D-modu
   De knoppen en velden die bij de stap horen, lichten op in het paneel.
   Knoppen op het kaartje doen het werk voor je, zoals *Toon scherpstelbeeld*, *Beamer Mode*, *+ Quad* of *Testbeeld kiezen*.
 - **Hij loopt niet in de weg.** Bedekt het kaartje de hendel die je moet slepen, dan gaat het vanzelf naar een andere hoek van het beeld, en nooit over het zwevende paneel.
-  Je kunt het ook aan de titelbalk verslepen, klein maken met **–** (er blijft een knopje *🎓 Stap 5/14* over), of met **H** samen met de rest verbergen.
-- **Optionele stappen** (scherpstellen, meer vlakken, raster, maskers, export) sla je over met *Overslaan ▶*. Met *◀ Vorige* ga je terug.
+  Je kunt het ook aan de titelbalk verslepen, klein maken met **–** (er blijft een knopje *🎓 Stap 5/15* over), of met **H** samen met de rest verbergen.
+- **Optionele stappen** (scherpstellen, meer vlakken, raster, maskers, interactief, export) sla je over met *Overslaan ▶*. Met *◀ Vorige* ga je terug.
 - In de 3D-modus wijst de ring het volgende anker aan. Kies je zelf een ander anker (Tab, 1…9 of de lijst), dan gaat de ring mee.
 
 **Aan en uit:** met **🎓 Tutorial: aan/uit** bovenaan het paneel, met 🎓 in het zwevende paneel in Beamer Mode, of met ✕ op het kaartje.
 Zet je hem weer aan, dan gaat hij verder waar je was; een tutorial die je had afgerond, begint opnieuw.
 Elke modus heeft zijn eigen tutorial en onthoudt zijn eigen voortgang.
 
-| | 2D Video Mapper (14 stappen) | 3D Blender Calibrator (13 stappen) |
+| | 2D Video Mapper (15 stappen) | 3D Blender Calibrator (13 stappen) |
 |---|---|---|
 | 1 | Welkom | Welkom |
 | 2 | Beamer aansluiten en de resolutie kiezen | Beamer aansluiten en de resolutie kiezen |
@@ -93,10 +93,11 @@ Elke modus heeft zijn eigen tutorial en onthoudt zijn eigen voortgang.
 | 8 | Meer vlakken en lagen *(optioneel)* | De nauwkeurigheid controleren (RMS) |
 | 9 | Gebogen vlakken: het raster *(optioneel)* | Fijn afstellen met de pijltjes *(optioneel)* |
 | 10 | Maskers *(optioneel)* | Het resultaat bekijken met H |
-| 11 | Het resultaat bekijken met H | Exporteren naar Blender |
-| 12 | Het project een naam geven | Het project een naam geven |
-| 13 | Een animatie op maat maken: de export *(optioneel)* | Klaar |
-| 14 | Klaar | |
+| 11 | Interactief: beeld dat reageert *(optioneel)* | Exporteren naar Blender |
+| 12 | Het resultaat bekijken met H | Het project een naam geven |
+| 13 | Het project een naam geven | Klaar |
+| 14 | Een animatie op maat maken: de export *(optioneel)* | |
+| 15 | Klaar | |
 
 ![De tutorial in Beamer Mode: de ring wijst de volgende hoek aan en het kaartje telt mee (1 van 4 hoeken versleept)](docs/tutorial-hoeken.png)
 
@@ -288,11 +289,64 @@ Bovenaan het paneel staat de naam van het **project** waarin je werkt, met *✓ 
 | T | Testbeeld op alle vlakken aan/uit |
 | S | Solo: alleen het geselecteerde vlak projecteren |
 | B | Blackout: het hele beeld zwart |
-| **H** | Interface en hendels verbergen / tonen |
+| **H** | Interface en hendels verbergen / tonen (de muis speelt dan mee met interactieve inhoud) |
+| **I** | Speelmodus aan/uit: met muis of aanraakscherm spelen in plaats van vlakken verslepen (Esc = uit) |
 | **F** | Fullscreen (Beamer Mode) aan/uit |
 | ? / F1 | Hulpvenster: tutorial-stappen, sneltoetsen, problemen oplossen |
 | Ctrl+Z / Ctrl+Shift+Z | Ongedaan maken / opnieuw |
 | Ctrl+S | Mapping opslaan (localStorage) |
+
+---
+
+## Interactieve inhoud (effecten en spelletjes)
+
+Een vlak kan ook beeld tonen dat **reageert op mensen**: wie erover loopt, zwaait of het aanraakt, laat het water rimpelen of een ballon knallen.
+De inhoud wordt net als een video op het vlak gespannen, dus ook op een gebogen raster of een scheve vloer.
+
+1. Selecteer een vlak en kies bij **Beeld** iets uit *Interactief — Effecten* of *Interactief — Spelletjes*.
+2. Pas de instellingen aan met de schuifjes die eronder verschijnen (kleur, aantal, speeltijd…).
+3. Vink bij **Reageert op** aan waarop dit vlak reageert. Dat kies je **per vlak**: de vloer kan op de webcam reageren en de muur ernaast op geluid.
+4. Zet een camera aan, dan opent het venster **Sensoren instellen** vanzelf. Klik **✨ Hoeken automatisch zoeken**: de app projecteert even wit en zwart en zoekt zo het beamerbeeld in het camerabeeld. Gekleurd in het voorbeeld = hier ziet de camera iemand.
+5. Zelf proberen met de muis: **🎮 Speelmodus** (**I**), of verberg alles met **H**.
+
+| Inhoud | Soort | Wat er gebeurt |
+|---|---|---|
+| 💧 Waterrimpels | effect | Een waterplas; beweging en aanraking maken golven. |
+| 🍂 Bladeren | effect | Herfstbladeren, bloesem of confetti waaien opzij als iemand erdoor loopt. |
+| 🐟 Vissenvijver | effect | Vissen zwemmen rustig rond en schieten weg als iemand dichtbij komt. |
+| ✨ Sterrenstof | effect | Een sterrenhemel; waar iemand beweegt verschijnt glinsterend stof (glinstert mee met geluid). |
+| 🎈 Ballonnen knallen | spel | Ballonnen zweven omhoog; tik, spring of zwaai erop. Rondes met tijd en score. |
+| 🪲 Vuurvliegjes vangen | spel | Lichtjes in een donkere wei; vang ze door ze aan te raken of erop te gaan staan. |
+
+**Invoer**
+
+| Invoer | Hoe | Instellen |
+|---|---|---|
+| 🖱 Muis / aanraakscherm | Klik of tik op het beeld, in de speelmodus (I) of met verborgen bediening (H). | — |
+| 📷 Webcam | *Beweging* (aanbevolen) of *Aanwezigheid* (ten opzichte van een vastgelegd leeg beeld). | Hoeken (automatisch of slepen), gevoeligheid. |
+| 📡 Dieptecamera | Kinect v1/v2, Azure Kinect, Intel RealSense, OpenNI-camera's, via het hulpprogramma hieronder. Telt wat boven de lege vloer of muur uitsteekt. | Hoeken, lege vloer meten, hoogteband (mm). |
+| 🎤 Geluid | Volume, lage tonen en tellen (een duidelijke bas of klap). Effecten maken op elke tel een rimpel of glinstering. | Gevoeligheid. |
+
+![Interactieve inhoud: Ballonnen knallen op een vlak, met de instellingen en de keuze van de invoer](docs/interactief-paneel.png)
+
+![Sensoren instellen: de hoeken van het beamerbeeld zijn automatisch gevonden in het camerabeeld](docs/sensoren-webcam-hoeken.png)
+
+**Dieptecamera: het hulpprogramma.** Een browser kan een dieptecamera niet zelf uitlezen. `tools/depth-bridge/depth_bridge.py` doet dat en stuurt de dieptebeelden naar de app (`ws://127.0.0.1:8765`, alleen op deze computer):
+
+```
+pip install pyrealsense2          (of pyk4a, pylibfreenect2, freenect, primesense — zie LEESMIJ.md daar)
+python tools/depth-bridge/depth_bridge.py
+python tools/depth-bridge/depth_bridge.py --camera simulate     (zonder camera proberen)
+```
+
+![Dieptecamera (gesimuleerd): wat boven de vloer uitsteekt kleurt oranje](docs/sensoren-diepte.png)
+
+Goed om te weten:
+
+- Camera en microfoon werken alleen als de app via `http://127.0.0.1:8080` (of https) geopend is; de browser vraagt één keer om toestemming.
+- Een gewone webcam ziet ook het geprojecteerde licht. Reageert het beeld op zichzelf, zet de gevoeligheid lager of hang de camera zo dat hij vooral de mensen ziet. Een dieptecamera heeft daar geen last van.
+- Interactieve inhoud speelt alleen live in de app. In de After Effects- en Blender-export staat op zo'n vlak een stilstaand naambord.
+- Alle instellingen (ook de sensorhoeken) worden in het project bewaard.
 
 ---
 
@@ -504,6 +558,12 @@ projection-mapping/
 │   │   ├── pictureTransform.js    spiegelen/draaien/bijsnijden als matrix (app, After Effects, Blender)
 │   │   ├── exportGeometry.js      inhoudsmaat, Corner Pin-cellen, mesh voor Blender
 │   │   └── templateImage.js       het sjabloon (omtrek, naam, maat, hoeknummers)
+│   ├── interactive/               interactieve inhoud
+│   │   ├── catalog.js, apps/      de effecten en spelletjes (water, bladeren, vissen, sterrenstof, ballonnen, vuurvliegjes)
+│   │   ├── engine.js              draait de inhoud per vlak; verzamelt muis, camera, diepte en geluid
+│   │   ├── mapping.js             inhoud ⇄ vlak ⇄ beamer ⇄ sensor, activiteitsraster, hoeken automatisch vinden
+│   │   ├── params.js, sensorsModel.js   instellingen en hun controle
+│   │   └── sensors/               webcam, microfoon, dieptecamera (WebSocket) en hun beeldverwerking
 │   ├── calibration/               3D: OpenCV-wiskunde
 │   │   ├── opencvLoader.js        betrouwbaar laden (inline → vendor → CDN) met voortgang
 │   │   ├── opencvBridge.js        cv.solvePnP / cv.projectPoints / cv.Rodrigues
@@ -531,6 +591,7 @@ projection-mapping/
 │                                  tutorial en hulp (helpUi.js), hulpmiddelen (aidsUi.js), projecten (projectsUi.js)
 ├── vendor/                        Three.js r187 en OpenCV.js 4.12.0 (offline)
 ├── dist/                          standalone build (één HTML-bestand)
+├── tools/depth-bridge/            depth_bridge.py: dieptecamera → app (Python, alleen standaardbibliotheek)
 ├── scripts/                       serve.mjs (webserver), build-standalone.mjs
 └── tests/                         unit-, browser- en Blender-tests
 ```
@@ -539,8 +600,8 @@ projection-mapping/
 
 | Commando | Wat er getest wordt |
 |---|---|
-| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. **Tutorial en hulp:** de stappen en teksten van beide tutorials, de onthouden toestand, stappen die zichzelf afvinken en daarna overgeslagen worden, de ring op de volgende hoek of op het volgende (zelf gekozen) anker. **Hulpmiddelen:** maskers (zwart en bovenop, ook na het laden), testbeeld overal en solo zonder dat het document verandert. **Projecten:** aanmaken, bewaren, openen, hernoemen, kopiëren en verwijderen; media van alle projecten blijven bewaard; kapotte gegevens, een volle opslag, en geen ongedaan maken terug in een ander project. |
-| `npm run test:e2e` | Drie tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Tutorial en hulp:** het welkomstvenster; de hele 2D-tutorial zoals een gebruiker hem doorloopt. Elke stap moet herkend worden en het kaartje moet vanzelf verder gaan; de ring moet op de hendel staan die je moet slepen, en het kaartje mag die nooit bedekken. Verder: het scherpstelbeeld in de pixels (en niets te bewerken zolang het zichtbaar is); een masker moet zwart zijn in de geprojecteerde pixels; tutorial aan/uit, klein maken en het hulpvenster; blackout, testbeeld overal en solo in de pixels, zonder dat de mapping verandert; projecten (nieuw, openen, kopie, verwijderen, download en import, voorbeeldplaatje, herladen); de 3D-tutorial met zes ankers, tot en met de Blender-export. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. **Tutorial en hulp:** de stappen en teksten van beide tutorials, de onthouden toestand, stappen die zichzelf afvinken en daarna overgeslagen worden, de ring op de volgende hoek of op het volgende (zelf gekozen) anker. **Hulpmiddelen:** maskers (zwart en bovenop, ook na het laden), testbeeld overal en solo zonder dat het document verandert. **Projecten:** aanmaken, bewaren, openen, hernoemen, kopiëren en verwijderen; media van alle projecten blijven bewaard; kapotte gegevens, een volle opslag, en geen ongedaan maken terug in een ander project. **Interactief:** instellingen per app, het model (opslaan en laden), het omgekeerde van de warp (muisklik → plek op het vlak), de koppeling activiteit ↔ camerapixel, het automatisch vinden van de hoeken, de engine met muis-, camera- en geluidsinvoer, elk effect en spel 20 s met invoer, ballon knallen en rondes, vuurvliegje vangen, beeldverwerking van camera, diepte en geluid, en het hulpprogramma `depth_bridge.py` (gesimuleerd) via een echte WebSocket. |
+| `npm run test:e2e` | Vier tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Tutorial en hulp:** het welkomstvenster; de hele 2D-tutorial zoals een gebruiker hem doorloopt. Elke stap moet herkend worden en het kaartje moet vanzelf verder gaan; de ring moet op de hendel staan die je moet slepen, en het kaartje mag die nooit bedekken. Verder: het scherpstelbeeld in de pixels (en niets te bewerken zolang het zichtbaar is); een masker moet zwart zijn in de geprojecteerde pixels; tutorial aan/uit, klein maken en het hulpvenster; blackout, testbeeld overal en solo in de pixels, zonder dat de mapping verandert; projecten (nieuw, openen, kopie, verwijderen, download en import, voorbeeldplaatje, herladen); de 3D-tutorial met zes ankers, tot en met de Blender-export. **Interactief:** inhoud kiezen, instellingen en ongedaan maken; de speelmodus (sterrenstof precies waar je klikt, het vlak beweegt niet); een nagebootste webcam: de hoeken automatisch vinden en een bewegende persoon op de juiste plek van het vlak; de microfoon; de dieptecamera via `depth_bridge.py --camera simulate`; herladen. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run test:blender` | Draait gegenereerde scripts in **echte Blender** (bpy) en controleert met Blenders eigen camerawiskunde dat elk anker op dezelfde pixel valt. **2D:** bouwt en rendert een 2D-export (perspectief met gedraaid, gespiegeld en bijgesneden beeld, gebogen raster, zachte rand, halve dekking, verborgen vlak, herhalende video) en vergelijkt het beamerbeeld met de kleuren uit de app. Stel `BLENDER_PYTHONS=/pad/naar/python-met-bpy` in, of zet `blender` in je PATH. Getest met Blender 4.5 LTS en 5.3. |
 | `npm run build` | Bouwt `dist/projection-mapping-calibrator.html` opnieuw (`npm install` installeert eenmalig esbuild). |
 
