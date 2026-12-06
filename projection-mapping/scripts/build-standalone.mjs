@@ -54,6 +54,7 @@ const bundle = await esbuild.build({
 const appJs = bundle.outputFiles[0].text;
 const css = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
 const opencv = fs.readFileSync(path.join(root, 'vendor/opencv/opencv.js'), 'utf8');
+const p5 = fs.readFileSync(path.join(root, 'vendor/p5/p5.min.js'), 'utf8');
 
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="css/app.css">', () => `<style>\n${css}</style>`);
@@ -62,7 +63,9 @@ html = html.replace(
   '<!-- BUILD:OPENCV -->',
   () =>
     `<!-- OpenCV.js 4.12.0 (Apache-2.0, https://opencv.org) — embedded, loaded by the app as a blob script -->\n` +
-    `  <script type="text/plain" id="opencv-js-inline">${scriptSafe(opencv)}</script>`,
+    `  <script type="text/plain" id="opencv-js-inline">${scriptSafe(opencv)}</script>\n` +
+    `  <!-- p5.js 1.11.13 (LGPL-2.1, https://p5js.org) — runs the user's own sketches in a sandboxed frame -->\n` +
+    `  <script type="text/plain" id="p5-source">${scriptSafe(p5)}</script>`,
 );
 html = replaceBlock(
   html,
@@ -73,4 +76,4 @@ html = replaceBlock(
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, html);
 const mb = (n) => (n / 1048576).toFixed(2);
-console.log(`✔ ${path.relative(root, outFile)}  ${mb(Buffer.byteLength(html))} MB  (app ${mb(appJs.length)} MB, OpenCV ${mb(opencv.length)} MB, ${Date.now() - t0} ms)`);
+console.log(`✔ ${path.relative(root, outFile)}  ${mb(Buffer.byteLength(html))} MB  (app ${mb(appJs.length)} MB, OpenCV ${mb(opencv.length)} MB, p5 ${mb(p5.length)} MB, ${Date.now() - t0} ms)`);

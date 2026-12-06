@@ -111,3 +111,35 @@ export function angleDiff(a, b) {
   if (d < -Math.PI) d += Math.PI * 2;
   return d;
 }
+
+const DEMO_BANDS = new Float32Array(16);
+const DEMO_WAVE = new Float32Array(128);
+
+/**
+ * A made-up beat (120 per minute) with a moving spectrum, for music content without a
+ * microphone: it always shows something, and the real sound takes over when it is switched on.
+ * @param {number} t  seconds
+ */
+export function demoSound(t) {
+  const beatT = (t * 2) % 1; // 2 beats per second
+  const kick = Math.exp(-beatT * 6);
+  for (let b = 0; b < DEMO_BANDS.length; b++) {
+    const k = b / DEMO_BANDS.length;
+    DEMO_BANDS[b] = Math.max(0, Math.min(1, (1 - k) * kick * 0.9 + 0.25 + 0.2 * Math.sin(t * 3 + b * 0.7) * (0.4 + k)));
+  }
+  for (let i = 0; i < DEMO_WAVE.length; i++) DEMO_WAVE[i] = Math.sin(i * 0.25 + t * 9) * 0.35 * (0.4 + kick) + Math.sin(i * 0.9 + t * 4) * 0.1;
+  return { level: 0.3 + kick * 0.5, bass: kick, beat: false, bands: DEMO_BANDS, wave: DEMO_WAVE, live: false, demo: true };
+}
+
+/** Sound for music content: the microphone when it is live, otherwise the demo beat. */
+export function musicSound(input, useDemo, t, st) {
+  const s = input.sound;
+  if (s && s.live) return s;
+  if (!useDemo) return { level: 0, bass: 0, beat: false, bands: DEMO_BANDS.fill(0), wave: DEMO_WAVE.fill(0), live: false };
+  const d = demoSound(t);
+  // a beat exactly once per period, whatever the frame rate
+  const n = Math.floor(t * 2);
+  d.beat = n !== st.lastDemoBeat;
+  st.lastDemoBeat = n;
+  return d;
+}

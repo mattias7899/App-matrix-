@@ -47,6 +47,8 @@ import { MapperRenderer } from './render/mapperRenderer.js';
 import { InteractiveEngine } from './interactive/engine.js';
 import { SensorHub } from './interactive/sensors/hub.js';
 import { SensorDialog } from './ui/sensorDialog.js';
+import { SketchEditor } from './ui/sketchEditor.js';
+import { SketchHost } from './interactive/sketchHost.js';
 import { MapperOverlay } from './render/mapperOverlay.js';
 import { createMapperActions, createMapperUi } from './ui/mapperActions.js';
 import { MapperInteraction } from './ui/mapperInteraction.js';
@@ -105,7 +107,7 @@ function boot() {
   // interactive content: sensors (webcam, depth camera, microphone) and the running apps
   const sensorHub = new SensorHub();
   const createCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const engine = new InteractiveEngine({ createCanvas, sensors: sensorHub });
+  const engine = new InteractiveEngine({ createCanvas, sensors: sensorHub, sketchHost: (w, h) => new SketchHost(w, h) });
   const mapperRenderer = new MapperRenderer($('gl2d'), media, engine);
   const overlay = new AnchorOverlay($('overlay'));
   const mapperOverlay = new MapperOverlay($('overlay'));
@@ -127,6 +129,8 @@ function boot() {
   const syncSensors = () => sensorHub.apply(mstore.doc.sensors, store.ui.mode === '2d' ? engine.wants() : {});
   const sensorDialog = new SensorDialog({ mstore, mapper, hub: sensorHub, syncSensors, toast, frame: $('frame') });
   mapperPanel.sensorDialog = sensorDialog;
+  const sketchEditor = new SketchEditor({ mstore, mapper, hub: sensorHub, toast });
+  mapperPanel.interactive.openEditor = () => sketchEditor.open();
   sensorHub.onChange(() => requestFrame());
   const aids = new AidsUi({ store, mstore, app, mapper, canvas: $('aid') });
   const projects = new ProjectsUi({ store, mstore, app, runtime, renderer, mapperRenderer, toast, requestFrame });
@@ -460,7 +464,7 @@ function boot() {
     help,
     projects,
     mapper: { store: mstore, actions: mapper, media, renderer: mapperRenderer, exporter },
-    interactive: { engine, hub: sensorHub, dialog: sensorDialog },
+    interactive: { engine, hub: sensorHub, dialog: sensorDialog, editor: sketchEditor },
   };
 }
 

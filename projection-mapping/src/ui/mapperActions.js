@@ -31,6 +31,7 @@ import { flattenSurface, resampleSurface } from '../mapper/warp.js';
 import { findApp, appParams } from '../interactive/catalog.js';
 import { cleanParam } from '../interactive/params.js';
 import { normalizeSensors } from '../interactive/sensorsModel.js';
+import { normalizeSketches, nextSketchId, nextSketchName, exampleCode, MAX_SKETCHES, MAX_CODE } from '../interactive/sketches.js';
 import { saveMapping, loadMapping } from '../storage/persistence.js';
 
 export function createMapperUi() {
@@ -334,6 +335,49 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
     /**
      * What the selected surface shows: 'pattern:<id>' | 'color' | 'media:<mediaId>' | 'app:<appId>'.
      */
+    /* ---------------------------------------------------------- p5.js sketches */
+
+    /** New sketch (from an example, or a copy); returns its id. Shown on the selected p5 surface. */
+    addSketch({ code = exampleCode('empty'), name } = {}) {
+      if ((mstore.doc.sketches || []).length >= MAX_SKETCHES) {
+        toast(`Maximaal ${MAX_SKETCHES} schetsen.`, { kind: 'warn' });
+        return null;
+      }
+      let id = null;
+      mstore.updateDoc((d) => {
+        d.sketches = normalizeSketches(d.sketches);
+        id = nextSketchId(d.sketches);
+        d.sketches.push({ id, name: (name || nextSketchName(d.sketches)).slice(0, 60), code: String(code).slice(0, MAX_CODE) });
+        const s = findSurface(d, mstore.ui.selectedId);
+        if (s && s.source === 'interactive' && s.app === 'p5') s.sketchId = id;
+      });
+      return id;
+    },
+    /** Changes a sketch's name or code (typing in the editor is one undo step per pause). */
+    updateSketch(id, patch) {
+      const k = (mstore.doc.sketches || []).find((x) => x.id === id);
+      if (!k) return;
+      mstore.updateDoc(
+        (d) => {
+          const x = d.sketches.find((y) => y.id === id);
+          if (typeof patch.name === 'string') x.name = patch.name.trim().slice(0, 60) || x.name;
+          if (typeof patch.code === 'string') x.code = patch.code.replace(/\r\n?/g, '\n').slice(0, MAX_CODE);
+        },
+        { history: `sketch:${id}:${'code' in patch ? 'code' : 'name'}` },
+      );
+    },
+    removeSketch(id) {
+      mstore.updateDoc((d) => {
+        d.sketches = (d.sketches || []).filter((k) => k.id !== id);
+        for (const s of d.surfaces) if (s.sketchId === id) s.sketchId = d.sketches[0] ? d.sketches[0].id : null;
+      });
+    },
+    /** Which sketch the selected surface runs. */
+    setSketch(id) {
+      const s = selected();
+      if (s && (mstore.doc.sketches || []).some((k) => k.id === id)) update(s.id, (x) => (x.sketchId = id));
+    },
+
     setSource(value) {
       const s = selected();
       if (!s || !value || s.mask) return;
@@ -345,8 +389,15 @@ export function createMapperActions({ mstore, media, toast, getProjector = () =>
         } else if (kind === 'color') {
           x.source = 'color';
         } else if (kind === 'app' && findApp(arg)) {
+          const app = findApp(arg);
+          if (x.source !== 'interactive' || x.app !== arg) x.inputs = { ...x.inputs, ...(app.defaultInputs || {}) };
           x.source = 'interactive';
           x.app = arg;
+          if (arg === 'p5') {
+            if (!d.sketches) d.sketches = [];
+            if (!d.sketches.length) d.sketches.push({ id: nextSketchId(d.sketches), name: 'Bellen bij aanraking', code: exampleCode('bubbles') });
+            if (!d.sketches.some((k) => k.id === x.sketchId)) x.sketchId = d.sketches[0].id;
+          }
         } else if (kind === 'media' && d.media.some((m) => m.id === arg)) {
           x.source = 'media';
           x.mediaId = arg;

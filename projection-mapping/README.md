@@ -298,12 +298,12 @@ Bovenaan het paneel staat de naam van het **project** waarin je werkt, met *✓ 
 
 ---
 
-## Interactieve inhoud (effecten en spelletjes)
+## Interactieve inhoud (effecten, spelletjes, leren, muziek en eigen code)
 
 Een vlak kan ook beeld tonen dat **reageert op mensen**: wie erover loopt, zwaait of het aanraakt, laat het water rimpelen of een ballon knallen.
 De inhoud wordt net als een video op het vlak gespannen, dus ook op een gebogen raster of een scheve vloer.
 
-1. Selecteer een vlak en kies bij **Beeld** iets uit *Interactief — Effecten* of *Interactief — Spelletjes*.
+1. Selecteer een vlak en kies bij **Beeld** iets uit *Interactief — Effecten*, *Spelletjes*, *Leren & quiz*, *Muziek* of *Eigen code*.
 2. Pas de instellingen aan met de schuifjes die eronder verschijnen (kleur, aantal, speeltijd…).
 3. Vink bij **Reageert op** aan waarop dit vlak reageert. Dat kies je **per vlak**: de vloer kan op de webcam reageren en de muur ernaast op geluid.
 4. Zet een camera aan, dan opent het venster **Sensoren instellen** vanzelf. Klik **✨ Hoeken automatisch zoeken**: de app projecteert even wit en zwart en zoekt zo het beamerbeeld in het camerabeeld. Gekleurd in het voorbeeld = hier ziet de camera iemand.
@@ -317,6 +317,12 @@ De inhoud wordt net als een video op het vlak gespannen, dus ook op een gebogen 
 | ✨ Sterrenstof | effect | Een sterrenhemel; waar iemand beweegt verschijnt glinsterend stof (glinstert mee met geluid). |
 | 🎈 Ballonnen knallen | spel | Ballonnen zweven omhoog; tik, spring of zwaai erop. Rondes met tijd en score. |
 | 🪲 Vuurvliegjes vangen | spel | Lichtjes in een donkere wei; vang ze door ze aan te raken of erop te gaan staan. |
+| ❓ Quiz | leren | Een vraag met grote antwoordvakken. Kies door aan te raken of even op een vak te gaan staan (een balk loopt vol). Optellen, tafels, kleuren, beginletters of eigen vragen. |
+| 🔍 Zoek en raak aan | leren | Cijfers, letters, vormen of dieren zweven rond; bovenaan staat welke je moet zoeken. |
+| 📊 Equalizer | muziek | Balken, spiegelbalken of een ring die meebewegen met de muziek. |
+| 💥 Lichtpuls | muziek | Kleurige ringen op elke tel en waar iemand het vlak aanraakt. |
+| 〰️ Klankgolf | muziek | De golfvorm van het geluid als lichtende lijnen; wie erin staat, tilt de golf op. |
+| ✎ Eigen schets (p5.js) | code | Je eigen p5.js-code, gemaakt in de ingebouwde code-editor. |
 
 **Invoer**
 
@@ -340,6 +346,65 @@ python tools/depth-bridge/depth_bridge.py --camera simulate     (zonder camera p
 ```
 
 ![Dieptecamera (gesimuleerd): wat boven de vloer uitsteekt kleurt oranje](docs/sensoren-diepte.png)
+
+### Quiz met eigen vragen
+
+Kies bij *Vragen* de optie **Eigen vragen** en typ in het tekstvak één vraag per regel:
+
+```
+Hoeveel poten heeft een spin? | 8 | 6 | 4
+Wat is de hoofdstad van België? | Brussel | Antwerpen | Gent
+```
+
+Het **eerste** antwoord na de vraag is het juiste; de app schudt de antwoorden bij het tonen (2 tot 4 antwoorden per vraag).
+Met *Blijven staan om te kiezen* stel je in hoe lang iemand op een vak moet staan (webcam of dieptecamera). Na de ronde volgt een uitslag, daarna begint een nieuwe ronde.
+
+![Quiz met eigen vragen op een vlak](docs/quiz.png)
+
+### Muziek
+
+De muziekinhoud zet bij het kiezen vanzelf **Geluid** aan bij *Reageert op*. Zonder microfoon speelt een rustige demo-beat (uit te zetten met *Demo zonder microfoon*), zodat je het effect ook zonder geluid kunt instellen.
+
+![Equalizer op een vlak, met de microfoon](docs/muziek-equalizer.png)
+
+### Eigen code met p5.js
+
+Kies *Eigen schets (p5.js)* en klik **✎ Code bewerken**. De editor toont je code met regelnummers en een live voorbeeld; klik of sleep in het voorbeeld om aan te raken.
+
+- **Voorbeelden** om mee te beginnen: *Lege schets*, *Bellen bij aanraking*, *Volg de bezoekers* en *Muziekbalken*.
+- De code wordt **na een korte pauze in het typen** uitgevoerd, of met **Ctrl+Enter** / **▶ Uitvoeren**. Een fout verschijnt met het **regelnummer** (rood in de kantlijn).
+- Schetsen worden in het project bewaard. Eén schets kan op meerdere vlakken staan; met *Op geselecteerd vlak zetten* kies je waar.
+- Het canvas is altijd zo groot als het vlak (`windowWidth` × `windowHeight`).
+
+Naast alle gewone p5.js-functies heeft een schets deze extra's:
+
+| Naam | Betekenis |
+|---|---|
+| `function tapped(x, y)` | Iemand raakt het vlak aan of stapt erop (muis, webcam, dieptecamera). |
+| `activityAt(x, y)` | 0…1: hoe druk het op die plek is. |
+| `taps` | De nieuwe aanrakingen van dit beeld, `[{x, y}]`. |
+| `soundLevel`, `soundBass` | 0…1: volume en lage tonen. |
+| `beat` | `true` op een tel. |
+| `bands`, `wave` | 16 frequentiebanden (0…1, laag → hoog) en 128 golfwaarden (−1…1). |
+| `mouseX`, `mouseY`, `mouseIsPressed` | De muis of een vinger op het beamerbeeld (speelmodus). |
+
+```js
+// Bellen bij aanraking
+let bellen = [];
+function setup() { createCanvas(windowWidth, windowHeight); noStroke(); }
+function tapped(x, y) { bellen.push({ x, y, r: 40 }); }
+function draw() {
+  background(10, 20, 40);
+  for (const b of bellen) { b.r *= 0.98; circle(b.x, b.y, b.r * 2); }
+  bellen = bellen.filter((b) => b.r > 2);
+}
+```
+
+De schets draait **afgeschermd** (in een apart, beveiligd kader): de code kan niet bij je projecten, bestanden of de rest van de app.
+
+![De p5.js-code-editor met voorbeeld](docs/p5-editor.png)
+
+![Een fout wordt getoond met het regelnummer](docs/p5-editor-fout.png)
 
 Goed om te weten:
 
@@ -559,7 +624,9 @@ projection-mapping/
 │   │   ├── exportGeometry.js      inhoudsmaat, Corner Pin-cellen, mesh voor Blender
 │   │   └── templateImage.js       het sjabloon (omtrek, naam, maat, hoeknummers)
 │   ├── interactive/               interactieve inhoud
-│   │   ├── catalog.js, apps/      de effecten en spelletjes (water, bladeren, vissen, sterrenstof, ballonnen, vuurvliegjes)
+│   │   ├── catalog.js, apps/      effecten, spelletjes, quiz, zoeken, muziek en de p5.js-app
+│   │   ├── quizData.js            vragensets en eigen vragen
+│   │   ├── sketches.js, sketchHost.js   p5.js-schetsen in het project; afgeschermd uitvoeren in een sandbox-kader
 │   │   ├── engine.js              draait de inhoud per vlak; verzamelt muis, camera, diepte en geluid
 │   │   ├── mapping.js             inhoud ⇄ vlak ⇄ beamer ⇄ sensor, activiteitsraster, hoeken automatisch vinden
 │   │   ├── params.js, sensorsModel.js   instellingen en hun controle
@@ -589,7 +656,7 @@ projection-mapping/
 │   ├── core/                      state (undo/redo), standaardwaarden, ankers
 │   └── ui/                        modus-tabs, zijpaneel, zwevend paneel, muis/toetsen, Beamer Mode, export,
 │                                  tutorial en hulp (helpUi.js), hulpmiddelen (aidsUi.js), projecten (projectsUi.js)
-├── vendor/                        Three.js r187 en OpenCV.js 4.12.0 (offline)
+├── vendor/                        Three.js r187, OpenCV.js 4.12.0 en p5.js 1.11.13 (offline)
 ├── dist/                          standalone build (één HTML-bestand)
 ├── tools/depth-bridge/            depth_bridge.py: dieptecamera → app (Python, alleen standaardbibliotheek)
 ├── scripts/                       serve.mjs (webserver), build-standalone.mjs
@@ -600,8 +667,8 @@ projection-mapping/
 
 | Commando | Wat er getest wordt |
 |---|---|
-| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. **Tutorial en hulp:** de stappen en teksten van beide tutorials, de onthouden toestand, stappen die zichzelf afvinken en daarna overgeslagen worden, de ring op de volgende hoek of op het volgende (zelf gekozen) anker. **Hulpmiddelen:** maskers (zwart en bovenop, ook na het laden), testbeeld overal en solo zonder dat het document verandert. **Projecten:** aanmaken, bewaren, openen, hernoemen, kopiëren en verwijderen; media van alle projecten blijven bewaard; kapotte gegevens, een volle opslag, en geen ongedaan maken terug in een ander project. **Interactief:** instellingen per app, het model (opslaan en laden), het omgekeerde van de warp (muisklik → plek op het vlak), de koppeling activiteit ↔ camerapixel, het automatisch vinden van de hoeken, de engine met muis-, camera- en geluidsinvoer, elk effect en spel 20 s met invoer, ballon knallen en rondes, vuurvliegje vangen, beeldverwerking van camera, diepte en geluid, en het hulpprogramma `depth_bridge.py` (gesimuleerd) via een echte WebSocket. |
-| `npm run test:e2e` | Vier tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Tutorial en hulp:** het welkomstvenster; de hele 2D-tutorial zoals een gebruiker hem doorloopt. Elke stap moet herkend worden en het kaartje moet vanzelf verder gaan; de ring moet op de hendel staan die je moet slepen, en het kaartje mag die nooit bedekken. Verder: het scherpstelbeeld in de pixels (en niets te bewerken zolang het zichtbaar is); een masker moet zwart zijn in de geprojecteerde pixels; tutorial aan/uit, klein maken en het hulpvenster; blackout, testbeeld overal en solo in de pixels, zonder dat de mapping verandert; projecten (nieuw, openen, kopie, verwijderen, download en import, voorbeeldplaatje, herladen); de 3D-tutorial met zes ankers, tot en met de Blender-export. **Interactief:** inhoud kiezen, instellingen en ongedaan maken; de speelmodus (sterrenstof precies waar je klikt, het vlak beweegt niet); een nagebootste webcam: de hoeken automatisch vinden en een bewegende persoon op de juiste plek van het vlak; de microfoon; de dieptecamera via `depth_bridge.py --camera simulate`; herladen. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm test` | **Solver:** exacte terugwinning van een bekende beamer (alle lens-shift-standen), ruis, hoofdpunt buiten het beeld, pose-only, coplanair, vast brandpunt, EPNP/SQPNP, overeenstemming met `cv.calibrateCameraExtended`. **Projectie:** Three.js-projectie = OpenCV-projectie. **Modellen:** OBJ/GLB laden. **2D-warping:** homografie, quad = exacte homografie met homogene GPU-vertices, raster zonder buiging = homografie, mesh-warp door elk rasterpunt, terugval bij niet-convexe hoeken, recht trekken, het 2D-document. **Export (2D):** spiegelen/draaien/bijsnijden als matrix, Corner Pin-cellen binnen de tolerantie en zonder naden, het Blender-mesh binnen 0,1 px, ZIP-bestanden (gecontroleerd met Python `zipfile`), het After Effects-script als ES3/ASCII in een nagebootste After Effects zonder ES5-functies (elk vlak op dezelfde pixels als in de app, beeld, masker, geluid, ontbrekende bestanden), het Blender-script. **Tutorial en hulp:** de stappen en teksten van beide tutorials, de onthouden toestand, stappen die zichzelf afvinken en daarna overgeslagen worden, de ring op de volgende hoek of op het volgende (zelf gekozen) anker. **Hulpmiddelen:** maskers (zwart en bovenop, ook na het laden), testbeeld overal en solo zonder dat het document verandert. **Projecten:** aanmaken, bewaren, openen, hernoemen, kopiëren en verwijderen; media van alle projecten blijven bewaard; kapotte gegevens, een volle opslag, en geen ongedaan maken terug in een ander project. **Interactief:** instellingen per app, het model (opslaan en laden), het omgekeerde van de warp (muisklik → plek op het vlak), de koppeling activiteit ↔ camerapixel, het automatisch vinden van de hoeken, de engine met muis-, camera- en geluidsinvoer, elk effect en spel 20 s met invoer, ballon knallen en rondes, vuurvliegje vangen, beeldverwerking van camera, diepte en geluid, en het hulpprogramma `depth_bridge.py` (gesimuleerd) via een echte WebSocket. **Interactief deel 2:** frequentiebanden en golfvorm uit de microfoon, de demo-beat, alle muziekinhoud; de quiz (elke vragenset geeft het juiste antwoord, eigen vragen, kiezen door aan te raken of te blijven staan, uitslag en nieuwe ronde); zoek en raak aan; p5.js-schetsen in het project, veilig ingebedde code met het juiste regelnummer, de p5-app met en zonder browser. |
+| `npm run test:e2e` | Vijf tests in een **echte browser** (Playwright/Chromium), precies zoals een gebruiker. **3D:** ankers met de muis slepen en met pijltjestoetsen bijstellen, de kalibratie vergelijken met de bekende waarheid, `.py`-export, opslaan/laden, autosave na herladen, JSON-bestanden, Beamer Mode (1:1-beeld, 1-pixel-kruisjes, H laat geen enkel anker zien), OBJ-upload. **2D:** hoeken slepen en met pijltjes afmaken; een pixelcontrole dat het geprojecteerde beeld de exacte homografie volgt, ook op plekken waar affiene mapping een andere kleur zou geven; raster buigen en recht trekken; laagvolgorde gecontroleerd in de pixels; twee WebM-video's (loop, zonder geluid, alles pauzeren/afspelen, synchroon herstarten, geluid per video, pauze in de 3D-modus); Beamer Mode met H (overlay volledig leeg, muis bewerkt niets, pijltjes wel); **export**: het sjabloon (beamerbeeld, omtrek en hoeknummers op de juiste pixels, labels die elkaar niet bedekken) en de After Effects- en Blender-ZIP (media byte voor byte, sjabloon, beamerbeeld); het echte `.jsx` draait in de nagebootste After Effects en moet elk vlak op de plek van de app zetten; met `BLENDER_PYTHONS` rendert Blender de ZIP en moet het beeld gelijk zijn aan dat van de browser; opslaan/laden, project-JSON, herladen met media uit IndexedDB. **Tutorial en hulp:** het welkomstvenster; de hele 2D-tutorial zoals een gebruiker hem doorloopt. Elke stap moet herkend worden en het kaartje moet vanzelf verder gaan; de ring moet op de hendel staan die je moet slepen, en het kaartje mag die nooit bedekken. Verder: het scherpstelbeeld in de pixels (en niets te bewerken zolang het zichtbaar is); een masker moet zwart zijn in de geprojecteerde pixels; tutorial aan/uit, klein maken en het hulpvenster; blackout, testbeeld overal en solo in de pixels, zonder dat de mapping verandert; projecten (nieuw, openen, kopie, verwijderen, download en import, voorbeeldplaatje, herladen); de 3D-tutorial met zes ankers, tot en met de Blender-export. **Interactief:** inhoud kiezen, instellingen en ongedaan maken; de speelmodus (sterrenstof precies waar je klikt, het vlak beweegt niet); een nagebootste webcam: de hoeken automatisch vinden en een bewegende persoon op de juiste plek van het vlak; de microfoon; de dieptecamera via `depth_bridge.py --camera simulate`; herladen. **p5.js, quiz en muziek:** een schets die rood vult maakt het vlak rood (in het sandbox-kader); syntax- en uitvoerfouten met het juiste regelnummer; `tapped(x, y)` krijgt een klik op het beamerbeeld; voorbeelden, kopie, verwijderen en op een vlak zetten; de quiz scoort bij een tik op het juiste antwoord met eigen vragen; de equalizer zet de microfoon aan en de balken bewegen; schetsen blijven na herladen. **Beide:** de standalone build offline via `file://`. Vereist Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run test:blender` | Draait gegenereerde scripts in **echte Blender** (bpy) en controleert met Blenders eigen camerawiskunde dat elk anker op dezelfde pixel valt. **2D:** bouwt en rendert een 2D-export (perspectief met gedraaid, gespiegeld en bijgesneden beeld, gebogen raster, zachte rand, halve dekking, verborgen vlak, herhalende video) en vergelijkt het beamerbeeld met de kleuren uit de app. Stel `BLENDER_PYTHONS=/pad/naar/python-met-bpy` in, of zet `blender` in je PATH. Getest met Blender 4.5 LTS en 5.3. |
 | `npm run build` | Bouwt `dist/projection-mapping-calibrator.html` opnieuw (`npm install` installeert eenmalig esbuild). |
 
@@ -619,5 +686,6 @@ Resultaten van de browsertests:
 
 - [Three.js](https://threejs.org) r187: MIT (`vendor/three/LICENSE`)
 - [OpenCV.js](https://opencv.org) 4.12.0: Apache 2.0 (`vendor/opencv/LICENSE`)
+- [p5.js](https://p5js.org) 1.11.13: LGPL-2.1 (`vendor/p5/license.txt`), ongewijzigd meegeleverd voor eigen schetsen
 
 De app draait volledig lokaal: er gaat geen data naar een server.

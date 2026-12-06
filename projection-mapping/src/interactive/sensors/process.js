@@ -113,3 +113,33 @@ export function parseDepthFrame(buffer) {
   for (let i = 0; i < w * h; i++) depth[i] = v.getUint16(10 + i * 2, true);
   return { w, h, depth };
 }
+
+export const BAND_COUNT = 16;
+
+/**
+ * Spectrum (bytes 0…255 per FFT bin) → `n` bands 0…1 on a logarithmic frequency scale from
+ * 40 Hz to 12 kHz, like the bars of an equalizer. Louder with more sensitivity.
+ */
+export function bandsFromSpectrum(freq, sampleRate, fftSize, sensitivity = 0.5, n = BAND_COUNT, out = new Float32Array(n)) {
+  const hz = sampleRate / fftSize;
+  const lo = Math.log(40);
+  const hi = Math.log(12000);
+  const gain = 0.7 + sensitivity;
+  for (let b = 0; b < n; b++) {
+    const f0 = Math.exp(lo + ((hi - lo) * b) / n);
+    const f1 = Math.exp(lo + ((hi - lo) * (b + 1)) / n);
+    const i0 = Math.max(1, Math.floor(f0 / hz));
+    const i1 = Math.min(freq.length - 1, Math.max(i0, Math.ceil(f1 / hz)));
+    let m = 0;
+    for (let i = i0; i <= i1; i++) if (freq[i] > m) m = freq[i];
+    out[b] = Math.min(1, (m / 255) * gain);
+  }
+  return out;
+}
+
+/** Waveform (−1…1 samples) → `n` points, for drawing a line. */
+export function waveFromSamples(samples, n = 128, out = new Float32Array(n)) {
+  const step = samples.length / n;
+  for (let i = 0; i < n; i++) out[i] = samples[Math.floor(i * step)] || 0;
+  return out;
+}

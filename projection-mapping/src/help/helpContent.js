@@ -12,7 +12,7 @@ export const WORKFLOW = Object.freeze({
     'Leg over elk deel van je object een vlak (<kbd>N</kbd>), sleep de hoeken erop en werk ze af met de pijltjestoetsen.',
     'Zet op elk vlak een video of afbeelding (<b>⇪ Upload</b>), of een testbeeld.',
     'Gebogen delen krijgen een raster (<kbd>G</kbd>); licht dat ernaast valt dek je af met een masker (<kbd>M</kbd>).',
-    'Interactief? Kies bij <b>Beeld</b> een effect of spelletje en vink aan waarop het reageert (muis, webcam, dieptecamera, geluid).',
+    'Interactief? Kies bij <b>Beeld</b> een effect, spel, quiz, muziek of je eigen p5.js-schets (<b>✎ Code bewerken</b>) en vink aan waarop het reageert (muis, webcam, dieptecamera, geluid).',
     'Druk <kbd>H</kbd>: alleen je beelden blijven over.',
     'Animatie op maat? Exporteer het sjabloon of een After Effects- of Blender-pakket (<b>7 Export</b>).',
   ],
@@ -64,6 +64,18 @@ export const FAQ = Object.freeze([
     q: 'Het beeld binnen een vlak is vreemd vervormd',
     a: 'Controleer de volgorde van de hoeken: punt 1 linksboven, 2 rechtsboven, dan de onderste rij. Een vlak waarvan de hoeken elkaar kruisen kleurt rood en wordt zonder perspectief getekend. Voor gebogen vlakken gebruik je een raster (<kbd>G</kbd>).',
     mode: '2d',
+  },
+  {
+    q: 'Hoe maak ik een quiz met eigen vragen?',
+    a: 'Kies bij <b>Beeld</b> ▸ <i>Leren &amp; quiz</i> de <b>Quiz</b>, zet <b>Vragen</b> op <i>Eigen vragen</i> en typ één vraag per regel: <code>Vraag? | juist | fout | fout</code>. Het eerste antwoord is het juiste; de app schudt ze. Kiezen kan door aan te raken of even op een vak te blijven staan.',
+  },
+  {
+    q: 'Mijn p5.js-schets toont niets of geeft een fout',
+    a: 'Open <b>✎ Code bewerken</b>: een fout staat onder de code, met het regelnummer rood in de kantlijn. Begin anders met een voorbeeld (<i>＋ Nieuwe schets…</i>). Gebruik <code>windowWidth</code> en <code>windowHeight</code> voor de grootte van het vlak, en <code>function tapped(x, y)</code> voor aanrakingen. Reageert de schets niet meer, dan zit er waarschijnlijk een oneindige lus in: pas de code aan, hij start dan opnieuw.',
+  },
+  {
+    q: 'De muziek-effecten bewegen niet mee',
+    a: 'Controleer bij <b>Reageert op</b> dat <b>Geluid</b> aan staat en kijk bij <b>Instellen…</b> of het balkje meebeweegt; zet anders de gevoeligheid hoger. Zonder microfoon speelt een demo-beat als <i>Demo zonder microfoon</i> aan staat.',
   },
   {
     q: 'De webcam of microfoon start niet',

@@ -8,6 +8,7 @@
  *    media:    [ Media ],               uploaded files used by the surfaces (blobs in IndexedDB)
  *    display:  { … }                    outlines, diagonal cross, labels, snapping …
  *    sensors:  { camera, depth, sound } webcam / depth camera / microphone settings
+ *    sketches: [{ id, name, code }]     the user's own p5.js sketches (interactive/sketches.js)
  *  }
  *
  *  Surface {
@@ -20,6 +21,7 @@
  *    app: 'water'                       interactive content (interactive/catalog.js)
  *    appParams: { water: {…}, … }       its settings, per app (switching back keeps them)
  *    inputs: { pointer, camera, depth, sound }   what the interactive content reacts to
+ *    sketchId: 'k1' | null              the p5.js sketch shown (app 'p5')
  *    opacity 0…1, feather 0…0.5 (soft edge, fraction of the surface)
  *    crop: [x, y, w, h]                 part of the picture that is shown (fractions)
  *    flipX, flipY, rotation 0|90|180|270
@@ -35,6 +37,7 @@ import { snapPx, resampleSurface } from './warp.js';
 import { APP_IDS, DEFAULT_APP, DEFAULT_INPUTS, normalizeInputs, findApp } from '../interactive/catalog.js';
 import { normalizeParams } from '../interactive/params.js';
 import { defaultSensors, normalizeSensors } from '../interactive/sensorsModel.js';
+import { normalizeSketches } from '../interactive/sketches.js';
 
 export const MAPPER_SCHEMA = 'projection-mapping-2d';
 export const MAPPER_VERSION = 1;
@@ -76,6 +79,7 @@ export function createDefaultMapperDoc(projector = { width: 1920, height: 1080 }
     media: [],
     display: { ...DEFAULT_MAPPER_DISPLAY },
     sensors: defaultSensors(),
+    sketches: [],
   };
   doc.surfaces.push(makeSurface(doc));
   return doc;
@@ -138,6 +142,7 @@ export function makeSurface(doc, { cols = 2, rows = 2, rect = defaultRect(doc), 
     app: DEFAULT_APP,
     appParams: {},
     inputs: { ...DEFAULT_INPUTS },
+    sketchId: null,
     opacity: 1,
     feather: 0,
     crop: [0, 0, 1, 1],
@@ -250,7 +255,7 @@ export function normalizeMapperDoc(raw) {
   const pr = raw.projector || {};
   const W = Math.round(num(pr.width, 1920, 16, 16384));
   const H = Math.round(num(pr.height, 1080, 16, 16384));
-  const doc = { schema: MAPPER_SCHEMA, version: MAPPER_VERSION, projector: { width: W, height: H }, surfaces: [], media: [], display: {}, sensors: normalizeSensors(raw.sensors) };
+  const doc = { schema: MAPPER_SCHEMA, version: MAPPER_VERSION, projector: { width: W, height: H }, surfaces: [], media: [], display: {}, sensors: normalizeSensors(raw.sensors), sketches: normalizeSketches(raw.sketches) };
 
   const media = Array.isArray(raw.media) ? raw.media : [];
   const mediaIds = new Set();
@@ -303,6 +308,7 @@ export function normalizeMapperDoc(raw) {
       app: oneOf(s.app, APP_IDS, DEFAULT_APP),
       appParams: cleanAppParams(s.appParams),
       inputs: normalizeInputs(s.inputs),
+      sketchId: typeof s.sketchId === 'string' && doc.sketches.some((k) => k.id === s.sketchId) ? s.sketchId : null,
       opacity: num(s.opacity, 1, 0, 1),
       feather: num(s.feather, 0, 0, 0.5),
       crop,

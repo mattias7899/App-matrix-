@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { APPS, findApp, appParams, normalizeInputs, INPUTS } from '../src/interactive/catalog.js';
+import { APPS, KINDS, findApp, appParams, normalizeInputs, INPUTS } from '../src/interactive/catalog.js';
 import { normalizeParams, cleanParam, defaultParams, formatParam } from '../src/interactive/params.js';
 import { normalizeSensors, DEFAULT_SENSORS } from '../src/interactive/sensorsModel.js';
 import { makeActivity, paintCircle, surfaceUv, sensorHomography, cellLookup, findBrightQuad, gridSize } from '../src/interactive/mapping.js';
@@ -41,10 +41,10 @@ test('catalog: every app is complete and original-named', () => {
   for (const a of APPS) {
     assert.ok(a.id && !ids.has(a.id), a.id);
     ids.add(a.id);
-    assert.ok(['effect', 'game'].includes(a.kind));
+    assert.ok(Object.keys(KINDS).includes(a.kind), a.id);
     assert.ok(a.name && a.description && a.icon);
     assert.equal(typeof a.create, 'function');
-    for (const p of a.params) assert.ok(['range', 'select', 'color'].includes(p.type), `${a.id}.${p.id}`);
+    for (const p of a.params) assert.ok(['range', 'select', 'color', 'text'].includes(p.type), `${a.id}.${p.id}`);
   }
   assert.deepEqual(normalizeInputs(null), { pointer: true, camera: false, depth: false, sound: false });
   assert.deepEqual(normalizeInputs({ camera: 1 }), { pointer: true, camera: true, depth: false, sound: false });
@@ -305,7 +305,7 @@ test('balloons: a tap on a balloon pops it and scores; the round ends and starts
   engine.pointer('down', pos[0], pos[1], 3);
   engine.step(16);
   engine.pointer('up', 0, 0, 3);
-  assert.equal(rec.inst.score, 1);
+  assert.ok(rec.inst.score >= 1, 'popped (overlapping balloons may pop together)');
   let t = 16;
   while (rec.inst.round.playing && t < 30000) engine.step((t += 100));
   assert.ok(rec.inst.round.finished);

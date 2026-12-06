@@ -1,5 +1,5 @@
 /** microphone.js — the microphone as a sensor: loudness, low tones and beats (Web Audio). */
-import { soundStep } from './process.js';
+import { soundStep, bandsFromSpectrum, waveFromSamples, BAND_COUNT } from './process.js';
 
 export class MicrophoneSensor {
   constructor() {
@@ -72,6 +72,10 @@ export class MicrophoneSensor {
     const top = Math.max(2, Math.round(160 / hz));
     let bass = 0;
     for (let i = 1; i <= top; i++) bass += this.freq[i];
-    this.state = soundStep(rms, bass / top / 255, settings.sensitivity, now, this.run);
+    const st = soundStep(rms, bass / top / 255, settings.sensitivity, now, this.run);
+    st.bands = bandsFromSpectrum(this.freq, this.ac.sampleRate, this.an.fftSize, settings.sensitivity, BAND_COUNT);
+    st.wave = waveFromSamples(this.time, 128);
+    st.live = true;
+    this.state = st;
   }
 }

@@ -8,6 +8,7 @@
  *   { id, label, type: 'range',  min, max, step, value, unit? }
  *   { id, label, type: 'select', options: [[value, label], …], value }
  *   { id, label, type: 'color',  value: '#rrggbb' }
+ *   { id, label, type: 'text',   value: '', max: 4000, rows?, placeholder?, hint? }   (several lines)
  */
 
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -30,6 +31,7 @@ export function cleanParam(p, v) {
   }
   if (p.type === 'select') return p.options.some(([o]) => o === v) ? v : p.value;
   if (p.type === 'color') return isHex(v) ? v.toLowerCase() : p.value;
+  if (p.type === 'text') return typeof v === 'string' ? v.replace(/\r\n?/g, '\n').slice(0, p.max || 4000) : p.value;
   return p.value;
 }
 

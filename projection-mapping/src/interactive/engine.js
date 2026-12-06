@@ -14,9 +14,10 @@ import { warpOf } from '../mapper/warp.js';
 import { contentSize } from '../mapper/exportGeometry.js';
 import { makeActivity, paintCircle, cellLookup, surfaceUv } from './mapping.js';
 import { makeRandom } from './util.js';
+import { sketchOf } from './sketches.js';
 
 export const MAX_CONTENT_PX = 800;
-const QUIET = Object.freeze({ level: 0, bass: 0, beat: false });
+const QUIET = Object.freeze({ level: 0, bass: 0, beat: false, live: false });
 
 /** Canvas size for a surface: its content size, the long side at most MAX_CONTENT_PX. */
 export function canvasSize(s, warp = warpOf(s), max = MAX_CONTENT_PX) {
@@ -27,14 +28,24 @@ export function canvasSize(s, warp = warpOf(s), max = MAX_CONTENT_PX) {
 
 let seedCounter = 1;
 
+function dispose(rec) {
+  try {
+    if (rec.inst && rec.inst.dispose) rec.inst.dispose();
+  } catch (e) {
+    console.warn(e);
+  }
+}
+
 export class InteractiveEngine {
   /**
    * @param {object} o
    * @param {(w:number, h:number) => HTMLCanvasElement} o.createCanvas
    * @param {object} [o.sensors]  SensorHub (camera / depth / sound), optional
+   * @param {(w:number, h:number) => object} [o.sketchHost]  runs p5.js sketches (browser only)
    */
-  constructor({ createCanvas, sensors = null }) {
+  constructor({ createCanvas, sensors = null, sketchHost = null }) {
     this.createCanvas = createCanvas;
+    this.sketchHost = sketchHost;
     this.sensors = sensors;
     this.records = new Map();
     this.doc = null;
@@ -51,6 +62,7 @@ export class InteractiveEngine {
     const size = canvasSize(s, warp);
     const aspectChanged = rec && Math.abs(Math.log(size.w / size.h / (rec.w / rec.h))) > 0.25;
     if (!rec || rec.app !== app || aspectChanged) {
+      if (rec) dispose(rec);
       rec = this.create(s.id, app, size);
       this.records.set(s.id, rec);
     }
@@ -58,6 +70,10 @@ export class InteractiveEngine {
     if (JSON.stringify(p) !== rec.paramsKey) {
       rec.paramsKey = JSON.stringify(p);
       rec.ctx.params = p;
+    }
+    if (app.id === 'p5') {
+      const k = sketchOf(s, doc);
+      rec.ctx.code = k ? k.code : '';
     }
     rec.surface = s;
     rec.warp = warp;
@@ -90,14 +106,18 @@ export class InteractiveEngine {
     rec.sense = new Float32Array(rec.act.data.length);
     rec.prevSense = new Float32Array(rec.act.data.length);
     rec.cooldown = new Float32Array(rec.act.data.length);
-    rec.ctx = { w, h, params: appParams(app.id), random, time: () => rec.t, createCanvas: this.createCanvas };
+    rec.ctx = { w, h, params: appParams(app.id), random, time: () => rec.t, createCanvas: this.createCanvas, sketchHost: this.sketchHost, code: '' };
     rec.inst = app.create(rec.ctx);
     return rec;
   }
 
   /** Forgets the content of surfaces that are no longer interactive. */
   retain(ids) {
-    for (const id of this.records.keys()) if (!ids.has(id)) this.records.delete(id);
+    for (const [id, rec] of this.records) {
+      if (ids.has(id)) continue;
+      dispose(rec);
+      this.records.delete(id);
+    }
   }
 
   get active() {
@@ -110,7 +130,10 @@ export class InteractiveEngine {
     const rec = this.records.get(id);
     if (!rec) return;
     if (rec.inst.reset) rec.inst.reset();
-    else rec.inst = rec.app.create(rec.ctx);
+    else {
+      dispose(rec);
+      rec.inst = rec.app.create(rec.ctx);
+    }
   }
 
   /** Which sensors the visible interactive surfaces use. */
@@ -237,7 +260,9 @@ export class InteractiveEngine {
     }
     const sound = inputs.sound && hub && hub.sound && hub.sound.on ? hub.sound.state : QUIET;
     if (sound.beat && rec.app.kind === 'effect') taps.push({ x: rec.ctx.random() * rec.w, y: rec.ctx.random() * rec.h, sound: true });
-    return { w: rec.w, h: rec.h, dt, time: rec.t, activity: act, taps, sound };
+    const pointers = [];
+    if (inputs.pointer) for (const p of this.pointers.values()) if (p.surfaceId === rec.id && Number.isFinite(p.x)) pointers.push({ x: p.x, y: p.y });
+    return { w: rec.w, h: rec.h, dt, time: rec.t, activity: act, taps, pointers, sound };
   }
 
   /** Activity cell → sensor pixel table, rebuilt when the surface or the calibration changes. */

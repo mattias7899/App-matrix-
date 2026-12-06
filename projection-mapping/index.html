@@ -131,6 +131,10 @@
           <label class="file-btn" id="m-relink" hidden><input type="file" data-m-file="relink"><span>Bestand opnieuw koppelen…</span></label>
           <div id="m-interactive" class="interactive-box" data-m-when="interactive" hidden>
             <p id="m-app-desc" class="app-desc"></p>
+            <div id="m-sketch-row" class="sketch-row" hidden>
+              <label class="field"><span>Schets</span><select id="m-sketch" title="Welke van je p5.js-schetsen dit vlak toont"></select></label>
+              <button type="button" id="m-edit-sketch" class="primary" title="De p5.js-code-editor openen">✎ Code bewerken</button>
+            </div>
             <div id="m-app-params" class="app-params"></div>
             <div class="sub-title">Reageert op</div>
             <ul id="m-app-inputs" class="input-list"></ul>
@@ -643,6 +647,56 @@
     </div>
   </dialog>
   <div id="calib-flash" hidden></div>
+
+  <dialog id="sketch-editor" class="modal sketch-dialog" aria-labelledby="sketch-title">
+    <header class="modal-head">
+      <h2 id="sketch-title">✎ p5.js-code-editor</h2>
+      <button type="button" class="icon" data-close title="Sluiten (Esc)">✕</button>
+    </header>
+    <div class="modal-body sketch-body">
+      <div class="sketch-code">
+        <div class="row sketch-bar">
+          <select id="sk-list" title="Je schetsen"></select>
+          <input type="text" id="sk-name" maxlength="60" spellcheck="false" title="Naam van de schets" aria-label="Naam van de schets">
+        </div>
+        <div class="row sketch-bar">
+          <select id="sk-example" title="Begin met een voorbeeld">
+            <option value="">＋ Nieuwe schets…</option>
+          </select>
+          <button type="button" id="sk-copy" title="Een kopie van deze schets maken">⧉ Kopie</button>
+          <button type="button" id="sk-delete" class="danger" title="Deze schets verwijderen">🗑 Verwijder</button>
+        </div>
+        <div class="code-wrap">
+          <pre id="sk-gutter" class="code-gutter" aria-hidden="true"></pre>
+          <textarea id="sk-code" class="code-area" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="p5.js-code"></textarea>
+        </div>
+        <p id="sk-error" class="sketch-error" role="status" hidden></p>
+      </div>
+      <div class="sketch-side">
+        <canvas id="sk-preview" width="480" height="300" aria-label="Voorbeeld van de schets: klik of sleep om aan te raken"></canvas>
+        <div class="row">
+          <button type="button" id="sk-run" class="primary" title="Code uitvoeren (Ctrl+Enter)">▶ Uitvoeren</button>
+          <label class="check"><input type="checkbox" id="sk-auto" checked><span>Automatisch na typen</span></label>
+        </div>
+        <div class="row"><button type="button" id="sk-apply" title="Het geselecteerde vlak deze schets laten tonen">⇢ Op geselecteerd vlak zetten</button></div>
+        <p class="hint">Klik of sleep in het voorbeeld om aan te raken. De code wordt bij elke wijziging bewaard in je project.</p>
+        <details class="sub sketch-ref" open>
+          <summary>Extra's voor projectie</summary>
+          <dl>
+            <dt><code>function tapped(x, y)</code></dt><dd>iemand raakt het vlak aan of stapt erop</dd>
+            <dt><code>activityAt(x, y)</code></dt><dd>0…1: hoe druk het daar is (muis, webcam, dieptecamera)</dd>
+            <dt><code>taps</code></dt><dd>lijst met nieuwe aanrakingen <code>{x, y}</code> van dit beeld</dd>
+            <dt><code>soundLevel</code>, <code>soundBass</code></dt><dd>0…1, het volume en de bas</dd>
+            <dt><code>beat</code></dt><dd><code>true</code> op een tel</dd>
+            <dt><code>bands</code>, <code>wave</code></dt><dd>16 frequentiebanden (0…1) en 128 golfwaarden (−1…1)</dd>
+            <dt><code>mouseX</code>, <code>mouseY</code></dt><dd>muis of vinger op het beamerbeeld</dd>
+            <dt><code>windowWidth</code>, <code>windowHeight</code></dt><dd>de grootte van het vlak</dd>
+          </dl>
+          <p class="hint">Alle gewone p5.js-functies werken (<code>circle</code>, <code>fill</code>, <code>random</code>…). Zet bij het vlak onder “Reageert op” het geluid of de camera aan.</p>
+        </details>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="welcome" class="modal welcome" aria-labelledby="welcome-title">
     <h2 id="welcome-title">Welkom bij Projection Mapping</h2>

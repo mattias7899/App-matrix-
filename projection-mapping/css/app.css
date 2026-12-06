@@ -2184,3 +2184,64 @@ dialog.sensors-dialog {
 #calib-flash.black {
   background: #000;
 }
+
+/* ---------------------------------------------------------------- p5.js editor */
+.sketch-row { display: flex; gap: 8px; align-items: flex-end; margin: 6px 0; }
+.sketch-row .field { flex: 1; margin: 0; }
+.field-text textarea {
+  width: 100%;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  resize: vertical;
+  background: var(--bg-2, #12151d);
+  color: inherit;
+  border: 1px solid var(--line, #333a4a);
+  border-radius: 6px;
+  padding: 6px;
+  box-sizing: border-box;
+}
+dialog.sketch-dialog { width: min(1200px, 96vw); max-width: 96vw; }
+.sketch-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; }
+.sketch-code { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sketch-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+.sketch-bar select, .sketch-bar input { flex: 1; min-width: 120px; }
+.code-wrap {
+  display: flex;
+  height: min(58vh, 560px);
+  border: 1px solid var(--line, #333a4a);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0d1017;
+}
+.code-gutter {
+  margin: 0;
+  padding: 8px 6px 8px 8px;
+  min-width: 2.6em;
+  text-align: right;
+  color: #5c667d;
+  background: #0a0c12;
+  font: 13px/1.5 ui-monospace, Consolas, monospace;
+  overflow: hidden;
+  user-select: none;
+}
+.code-gutter b { color: #fff; background: #c01c28; border-radius: 3px; padding: 0 3px; }
+.code-area {
+  flex: 1;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: #e6e9f2;
+  font: 13px/1.5 ui-monospace, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.sketch-error { margin: 0; padding: 6px 10px; border-radius: 6px; background: #5a0f17; color: #ffd7dc; font-size: 13px; }
+.sketch-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#sk-preview { width: 100%; height: auto; background: #000; border-radius: 6px; touch-action: none; cursor: crosshair; }
+.sketch-ref dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0; font-size: 12px; }
+.sketch-ref dt { white-space: nowrap; }
+.sketch-ref dd { margin: 0; color: var(--dim, #9aa4c0); }
+@media (max-width: 860px) { .sketch-body { grid-template-columns: 1fr; } }
